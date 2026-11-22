@@ -128,17 +128,27 @@ export const PecPreviewModal: React.FC<PecPreviewModalProps> = ({
   const priority = getMatchPriority(match.data, match.status);
 
   return (
-    <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs overflow-y-auto">
-      <div className="modal-panel bg-white rounded-2xl max-w-3xl w-full my-8 shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
+    <div
+      className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs overflow-y-auto"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="pec-preview-modal-title"
+        className="modal-panel bg-white rounded-2xl max-w-3xl w-full my-8 shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]"
+      >
         {/* Modal Header */}
-        <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between shrink-0">
-          <div>
+        <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between shrink-0 gap-3">
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span
-                className="w-2.5 h-2.5 rounded-full"
+                className="w-2.5 h-2.5 rounded-full shrink-0"
                 style={{ backgroundColor: club.primaryColor }}
               />
-              <h2 className="text-base font-bold text-slate-900">
+              <h2 id="pec-preview-modal-title" className="text-base font-bold text-slate-900 truncate">
                 Anteprima Campi PEC - Richiesta Forza Pubblica
               </h2>
             </div>
@@ -147,11 +157,11 @@ export const PecPreviewModal: React.FC<PecPreviewModalProps> = ({
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap justify-end shrink-0">
             {/* Priority Indicator */}
             {priority.isUpcoming && (
               <div
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold rounded-lg border ${priority.colorClasses.badge}`}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold rounded-lg border whitespace-nowrap shrink-0 ${priority.colorClasses.badge}`}
                 title={`Partita programmata ${priority.daysDiff === 0 ? 'OGGI' : priority.daysDiff === 1 ? 'DOMANI' : `tra ${priority.daysDiff} giorni`}: inviare PEC tempestivamente.`}
               >
                 <AlertTriangle className={`w-3.5 h-3.5 ${priority.colorClasses.icon} shrink-0`} />
@@ -161,7 +171,7 @@ export const PecPreviewModal: React.FC<PecPreviewModalProps> = ({
 
             <button
               onClick={() => onToggleStatus(match.id)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 match.status === 'inviata'
                   ? 'bg-emerald-100 text-emerald-900 border-emerald-300 hover:bg-emerald-200'
                   : 'bg-rose-50 text-rose-800 border-rose-300 hover:bg-rose-100'
@@ -184,7 +194,7 @@ export const PecPreviewModal: React.FC<PecPreviewModalProps> = ({
               <button
                 type="button"
                 onClick={onChangeClub}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-indigo-900 transition-colors cursor-pointer shadow-2xs"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-indigo-900 transition-colors cursor-pointer shadow-2xs whitespace-nowrap shrink-0"
                 title="Varia società, presidente e tipo di gara"
               >
                 <Building2 className="w-3.5 h-3.5 text-indigo-600" />
@@ -196,7 +206,7 @@ export const PecPreviewModal: React.FC<PecPreviewModalProps> = ({
               <button
                 type="button"
                 onClick={onChangeStatus}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 transition-colors cursor-pointer shadow-2xs"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 transition-colors cursor-pointer shadow-2xs whitespace-nowrap shrink-0"
                 title="Procedura per variare lo stato, data invio e protocollo"
               >
                 <Edit3 className="w-3.5 h-3.5 text-slate-500" />
@@ -206,7 +216,8 @@ export const PecPreviewModal: React.FC<PecPreviewModalProps> = ({
 
             <button
               onClick={onClose}
-              className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
+              aria-label="Chiudi finestra"
+              className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer shrink-0"
             >
               <X className="w-5 h-5" />
             </button>

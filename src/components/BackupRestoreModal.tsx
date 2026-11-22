@@ -50,6 +50,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'backup' | 'restore'>('backup');
   const [backupSuccessMessage, setBackupSuccessMessage] = useState<string | null>(null);
+  const [backupErrorMessage, setBackupErrorMessage] = useState<string | null>(null);
 
   // Restore state
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -74,12 +75,13 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
         sheetUrl,
         lastSyncTime,
       });
+      setBackupErrorMessage(null);
       setBackupSuccessMessage(
         `Archivio salvato con successo! File di backup scaricato con ${matches.length} gare e ${sentMatches} protocolli.`
       );
       setTimeout(() => setBackupSuccessMessage(null), 4000);
     } catch (err: any) {
-      alert(`Errore durante il salvataggio dell'archivio: ${err?.message}`);
+      setBackupErrorMessage(`Errore durante il salvataggio dell'archivio: ${err?.message || 'Errore sconosciuto'}`);
     }
   };
 
@@ -139,13 +141,23 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
         if (fileInputRef.current) fileInputRef.current.value = '';
       }, 2500);
     } catch (err: any) {
-      alert(`Errore durante il ripristino dell'archivio: ${err?.message}`);
+      setParseError(`Errore durante il ripristino dell'archivio: ${err?.message || 'Errore sconosciuto'}`);
     }
   };
 
   return (
-    <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs overflow-y-auto">
-      <div className="modal-panel bg-white rounded-2xl max-w-2xl w-full my-8 shadow-2xl border border-slate-200 overflow-hidden flex flex-col">
+    <div
+      className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs overflow-y-auto"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="backup-restore-modal-title"
+        className="modal-panel bg-white rounded-2xl max-w-2xl w-full my-8 shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]"
+      >
         {/* Header */}
         <div className="px-6 py-4 border-b border-slate-200 bg-linear-to-r from-purple-50 via-indigo-50/70 to-slate-50 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
@@ -153,7 +165,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
               <Database className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-slate-900">
+              <h2 id="backup-restore-modal-title" className="text-base font-bold text-slate-900">
                 Salvataggio & Ripristino Locale dell'Archivio
               </h2>
               <p className="text-xs text-slate-500">
@@ -163,6 +175,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
           </div>
           <button
             onClick={onClose}
+            aria-label="Chiudi finestra"
             className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -197,7 +210,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
         </div>
 
         {/* Content */}
-        <div className="p-6 space-y-5">
+        <div className="p-6 space-y-5 overflow-y-auto">
           {/* Multi-Device Google Drive Callout */}
           {onOpenDriveSync && (
             <div className="p-3.5 rounded-xl border border-blue-200 bg-blue-50/70 flex items-center justify-between gap-3">
@@ -232,6 +245,22 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
           {/* ========================================================================= */}
           {activeTab === 'backup' && (
             <div className="space-y-4">
+              {backupErrorMessage && (
+                <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs font-semibold flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                    <span>{backupErrorMessage}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setBackupErrorMessage(null)}
+                    className="text-rose-500 hover:text-rose-800 font-bold cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                </div>
+              )}
+
               {backupSuccessMessage && (
                 <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-semibold flex items-center gap-2 animate-in fade-in">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />

@@ -12,6 +12,7 @@
 :root {
   color-scheme: light;
   accent-color: #2563eb;
+  interpolate-size: allow-keywords;
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -23,6 +24,12 @@ html {
   color: #0f172a;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Prevent background page scrolling whenever an accessible modal dialog is open
+   (GoogleChrome/modern-web-guidance: prevent-page-scroll-under-modal-dialog) */
+html:has([aria-modal="true"]) {
+  overflow: hidden;
 }
 
 ::selection {
@@ -53,9 +60,52 @@ p {
   outline-offset: 2px;
 }
 
-/* Container query scope for match cards */
+/* Single-line overflow safeguard (single-line-overflow) */
+.single-line-truncate {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Auto-sizing modern textarea (field-sizing: content with graceful fallback) */
+.field-auto-size {
+  field-sizing: content;
+  min-block-size: 5rem;
+  max-block-size: 18rem;
+}
+
+/* ==========================================================================
+   Container Query Scope for Match Cards (card + css-layout)
+   ========================================================================== */
 .match-card-container {
-  container-type: inline-size;
+  container: match-card / inline-size;
+}
+
+.match-card-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: start;
+}
+
+@container match-card (inline-size >= 620px) {
+  .match-card-grid {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .match-card-schedule {
+    text-align: right;
+    justify-items: end;
+  }
+}
+
+/* Responsive horizontal table scroller with overscroll containment */
+.table-scroll-region {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-color: #cbd5e1 transparent;
 }
 
 /* ==========================================================================
@@ -64,6 +114,7 @@ p {
    ========================================================================== */
 [popover].mwg-popover {
   margin: 0;
+  inset: auto;
   opacity: 0;
   transform: translateY(-6px) scale(0.98);
   transition:
@@ -85,9 +136,10 @@ p {
   }
 }
 
-/* Modal Backdrop & Panel Entry Animations (@starting-style) */
+/* Modal Backdrop & Panel Entry Animations (@starting-style) + Scroll Containment */
 .modal-backdrop {
   opacity: 1;
+  overscroll-behavior: contain;
   transition: opacity 180ms var(--ease-out-expo);
 }
 
@@ -112,6 +164,22 @@ p {
   }
 }
 
+/* Floating Bottom Bulk Dock Animation */
+.bulk-dock-enter {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition:
+    opacity 190ms var(--ease-out-expo),
+    transform 190ms var(--ease-out-expo);
+}
+
+@starting-style {
+  .bulk-dock-enter {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+}
+
 /* Toast Notification Entry Animation */
 .toast-enter {
   opacity: 1;
@@ -124,7 +192,7 @@ p {
 @starting-style {
   .toast-enter {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(-8px);
   }
 }
 
@@ -141,7 +209,7 @@ p {
   animation-timing-function: var(--ease-out-expo);
 }
 
-/* Native <details> disclosure chevron rotation */
+/* Native <details> disclosure chevron & intrinsic height animation */
 details.mwg-details summary {
   list-style: none;
 }
@@ -152,6 +220,23 @@ details.mwg-details summary::-webkit-details-marker {
 
 details.mwg-details[open] .details-chevron {
   transform: rotate(180deg);
+}
+
+@supports (interpolate-size: allow-keywords) {
+  details.mwg-details::details-content {
+    block-size: 0;
+    opacity: 0;
+    overflow: hidden;
+    transition:
+      block-size 220ms var(--ease-out-expo),
+      opacity 180ms var(--ease-out-expo),
+      content-visibility 220ms allow-discrete;
+  }
+
+  details.mwg-details[open]::details-content {
+    block-size: auto;
+    opacity: 1;
+  }
 }
 
 /* Hide horizontal scrollbar cleanly where overflow tabs scroll */

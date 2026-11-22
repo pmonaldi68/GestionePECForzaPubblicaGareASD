@@ -1,13 +1,12 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import JSZip from 'jszip';
 import { 
   X, 
   Download, 
   Archive, 
   FileText, 
-  Table, 
   Check, 
-  AlertCircle, 
+  AlertTriangle, 
   FileCheck2, 
   Printer, 
   Zap, 
@@ -16,7 +15,7 @@ import {
   FileSpreadsheet
 } from 'lucide-react';
 import { Match } from '../types';
-import { CLUBS, COMMISSARIATO_INFO } from '../config/clubsData';
+import { COMMISSARIATO_INFO } from '../config/clubsData';
 import { exportMatchesToXlsx, exportMatchesToCsv } from '../utils/excelExport';
 import { 
   generatePecForMatch, 
@@ -47,9 +46,22 @@ export const BatchExportModal: React.FC<BatchExportModalProps> = ({
   const [autoMarkSent, setAutoMarkSent] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [exportSuccess, setExportSuccess] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
   const [quickActionFeedback, setQuickActionFeedback] = useState<string | null>(null);
   const [customQuickDate, setCustomQuickDate] = useState<string>('');
+  const [isEditingQuickDate, setIsEditingQuickDate] = useState<boolean>(false);
   const [localMarkedIds, setLocalMarkedIds] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (isOpen) {
+      setSelectedIds(matches.map(m => m.id));
+      setExportError(null);
+      setExportSuccess(null);
+      setQuickActionFeedback(null);
+      setLocalMarkedIds({});
+      setIsEditingQuickDate(false);
+    }
+  }, [isOpen, matches]);
 
   if (!isOpen) return null;
 
@@ -160,10 +172,11 @@ Totale gare incluse: ${targetMatches.length}
       if (autoMarkSent) {
         onMarkMatchesAsSent(targetMatches.map(m => m.id));
       }
+      setExportError(null);
       setExportSuccess('Archivio ZIP con tutti i file .TXT generato con successo!');
       setTimeout(() => setExportSuccess(null), 3000);
     } catch (err: any) {
-      alert(`Errore nella generazione dello ZIP: ${err?.message}`);
+      setExportError(`Errore nella generazione dello ZIP: ${err?.message || 'Errore sconosciuto'}`);
     } finally {
       setIsExporting(false);
     }
@@ -215,10 +228,11 @@ Totale gare incluse: ${targetMatches.length}
       if (autoMarkSent) {
         onMarkMatchesAsSent(targetMatches.map(m => m.id));
       }
+      setExportError(null);
       setExportSuccess('Archivio ZIP con tutte le attestazioni ufficiali PDF generato!');
       setTimeout(() => setExportSuccess(null), 3000);
     } catch (err: any) {
-      alert(`Errore nella generazione dell'archivio PDF: ${err?.message}`);
+      setExportError(`Errore nella generazione dell'archivio PDF: ${err?.message || 'Errore sconosciuto'}`);
     } finally {
       setIsExporting(false);
     }
@@ -252,10 +266,11 @@ Totale gare incluse: ${targetMatches.length}
       if (autoMarkSent) {
         onMarkMatchesAsSent(targetMatches.map(m => m.id));
       }
+      setExportError(null);
       setExportSuccess(`File PDF unico generato con successo (${targetMatches.length} pagine A4, 1 per gara)!`);
       setTimeout(() => setExportSuccess(null), 3000);
     } catch (err: any) {
-      alert(`Errore nella generazione del PDF unico: ${err?.message}`);
+      setExportError(`Errore nella generazione del PDF unico: ${err?.message || 'Errore sconosciuto'}`);
     } finally {
       setIsExporting(false);
     }
@@ -273,10 +288,11 @@ Totale gare incluse: ${targetMatches.length}
       if (autoMarkSent) {
         onMarkMatchesAsSent(targetMatches.map(m => m.id));
       }
+      setExportError(null);
       setExportSuccess('File CSV con stato PEC, date e protocolli esportato con successo!');
       setTimeout(() => setExportSuccess(null), 3500);
     } catch (err: any) {
-      alert(`Errore nell'esportazione CSV: ${err?.message}`);
+      setExportError(`Errore nell'esportazione CSV: ${err?.message || 'Errore sconosciuto'}`);
     }
   };
 
@@ -292,26 +308,38 @@ Totale gare incluse: ${targetMatches.length}
       if (autoMarkSent) {
         onMarkMatchesAsSent(targetMatches.map(m => m.id));
       }
+      setExportError(null);
       setExportSuccess('File Excel (.xlsx) con stato PEC, date e protocolli generato!');
       setTimeout(() => setExportSuccess(null), 3500);
     } catch (err: any) {
-      alert(`Errore nell'esportazione Excel: ${err?.message}`);
+      setExportError(`Errore nell'esportazione Excel: ${err?.message || 'Errore sconosciuto'}`);
     }
   };
 
   return (
-    <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs overflow-y-auto">
-      <div className="modal-panel bg-white rounded-2xl max-w-3xl w-full my-8 shadow-2xl border border-slate-200 overflow-hidden flex flex-col">
+    <div
+      className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs overflow-y-auto"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="batch-export-modal-title"
+        className="modal-panel bg-white rounded-2xl max-w-3xl w-full my-8 shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]"
+      >
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+        <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
             <Download className="w-5 h-5 text-blue-600" />
-            <h2 className="text-base font-bold text-slate-900">
+            <h2 id="batch-export-modal-title" className="text-base font-bold text-slate-900">
               Esporta Richieste PEC (Campi Separati e PDF)
             </h2>
           </div>
           <button
             onClick={onClose}
+            aria-label="Chiudi finestra"
             className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -319,7 +347,7 @@ Totale gare incluse: ${targetMatches.length}
         </div>
 
         {/* Content */}
-        <div className="p-6 space-y-5">
+        <div className="p-6 space-y-5 overflow-y-auto">
           <p className="text-xs text-slate-600 leading-relaxed">
             Scegli il formato con cui salvare o attestare le richieste per il Commissariato. Ciascun documento include i campi separati obbligatori, caratteri ad alta leggibilità, codice QR per controlli di polizia e l'attestazione formale di trasmissione alla PEC <strong>{COMMISSARIATO_INFO.pec}</strong>.
           </p>
@@ -363,31 +391,50 @@ Totale gare incluse: ${targetMatches.length}
 
             {/* Quick Actions Details & Controls */}
             <div className="mt-3 pt-2.5 border-t border-emerald-200/70 flex flex-wrap items-center justify-between gap-2 text-[11px] text-emerald-800">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="font-semibold text-emerald-950">Data Invio Predefinita:</span>
-                <span className="bg-white/90 border border-emerald-300 px-2 py-0.5 rounded-md font-bold text-emerald-900 flex items-center gap-1 shadow-2xs">
-                  <Calendar className="w-3 h-3 text-emerald-600" />
-                  {customQuickDate.trim() || `Oggi, ${formatCurrentSendDate()}`}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const custom = prompt(
-                      'Inserisci data e ora di invio PEC personalizzata (es. "15/10/2026 alle 10:30"):',
-                      customQuickDate || formatCurrentSendDate()
-                    );
-                    if (custom !== null) {
-                      setCustomQuickDate(custom);
-                    }
-                  }}
-                  className="text-[10px] text-emerald-700 underline hover:text-emerald-950 font-medium cursor-pointer ml-1"
-                >
-                  {customQuickDate ? 'Modifica data' : 'Personalizza data'}
-                </button>
+                {isEditingQuickDate ? (
+                  <div className="inline-flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      value={customQuickDate}
+                      onChange={e => setCustomQuickDate(e.target.value)}
+                      placeholder={formatCurrentSendDate()}
+                      className="px-2 py-0.5 text-xs font-mono bg-white border border-emerald-400 rounded text-emerald-950 focus:outline-none focus:ring-2 focus:ring-emerald-500 w-44"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setIsEditingQuickDate(false)}
+                      className="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold cursor-pointer"
+                    >
+                      Applica
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <span className="bg-white/90 border border-emerald-300 px-2 py-0.5 rounded-md font-bold text-emerald-900 flex items-center gap-1 shadow-2xs tabular-nums">
+                      <Calendar className="w-3 h-3 text-emerald-600" />
+                      {customQuickDate.trim() || `Oggi, ${formatCurrentSendDate()}`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!customQuickDate) setCustomQuickDate(formatCurrentSendDate());
+                        setIsEditingQuickDate(true);
+                      }}
+                      className="text-[10px] text-emerald-700 underline hover:text-emerald-950 font-medium cursor-pointer ml-1"
+                    >
+                      {customQuickDate ? 'Modifica data' : 'Personalizza data'}
+                    </button>
+                  </>
+                )}
                 {customQuickDate && (
                   <button
                     type="button"
-                    onClick={() => setCustomQuickDate('')}
+                    onClick={() => {
+                      setCustomQuickDate('');
+                      setIsEditingQuickDate(false);
+                    }}
                     className="text-[10px] text-slate-500 hover:text-slate-800 cursor-pointer"
                   >
                     (Ripristina odierna)
@@ -595,6 +642,22 @@ Totale gare incluse: ${targetMatches.length}
             </div>
           </div>
 
+          {exportError && (
+            <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                <span>{exportError}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setExportError(null)}
+                className="text-rose-500 hover:text-rose-800 text-xs font-bold cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+          )}
+
           {exportSuccess && (
             <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center gap-2">
               <Check className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -604,7 +667,7 @@ Totale gare incluse: ${targetMatches.length}
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-end">
+        <div className="px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-end shrink-0">
           <button
             onClick={onClose}
             className="px-4 py-2 text-xs font-medium rounded-lg text-slate-700 hover:bg-slate-200 transition-colors cursor-pointer"

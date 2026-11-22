@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { X, MapPin, Check, Building2, Edit3, ArrowRight, Sparkles } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, MapPin, Check, Building2, Edit3 } from 'lucide-react';
 import { Match } from '../types';
 import { STANDARD_FACILITIES, FacilityPreset } from '../config/clubsData';
 
@@ -16,11 +16,19 @@ export const FacilityChangeModal: React.FC<FacilityChangeModalProps> = ({
   onClose,
   onUpdateFacility,
 }) => {
-  if (!isOpen || !match) return null;
-
-  const [selectedText, setSelectedText] = useState<string>(match.facilityText);
+  const [selectedText, setSelectedText] = useState<string>(match?.facilityText || '');
   const [applyToEntireCategory, setApplyToEntireCategory] = useState<boolean>(false);
   const [isCustomMode, setIsCustomMode] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (isOpen && match) {
+      setSelectedText(match.facilityText);
+      setApplyToEntireCategory(false);
+      setIsCustomMode(false);
+    }
+  }, [isOpen, match]);
+
+  if (!isOpen || !match) return null;
 
   const handleSelectPreset = (preset: FacilityPreset) => {
     setSelectedText(preset.text);
@@ -34,16 +42,26 @@ export const FacilityChangeModal: React.FC<FacilityChangeModalProps> = ({
   };
 
   return (
-    <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs overflow-y-auto">
-      <div className="modal-panel bg-white rounded-2xl max-w-xl w-full my-8 shadow-2xl border border-slate-200 overflow-hidden flex flex-col">
+    <div
+      className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs overflow-y-auto"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="facility-modal-title"
+        className="modal-panel bg-white rounded-2xl max-w-xl w-full my-8 shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]"
+      >
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+        <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-600 flex items-center justify-center">
               <MapPin className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-slate-900">
+              <h2 id="facility-modal-title" className="text-base font-bold text-slate-900">
                 Variazione Veloce Campo di Gioco
               </h2>
               <p className="text-xs text-slate-500">
@@ -53,7 +71,8 @@ export const FacilityChangeModal: React.FC<FacilityChangeModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-lg transition-colors"
+            aria-label="Chiudi finestra"
+            className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -144,7 +163,7 @@ export const FacilityChangeModal: React.FC<FacilityChangeModalProps> = ({
                 setIsCustomMode(true);
               }}
               rows={3}
-              className="w-full p-2.5 text-xs font-sans bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:bg-white resize-y leading-relaxed"
+              className="field-auto-size w-full min-h-[76px] max-h-[180px] p-2.5 text-xs font-sans bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:bg-white resize-y leading-relaxed"
             />
           </div>
 

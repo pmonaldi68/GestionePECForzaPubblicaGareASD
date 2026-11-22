@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Copy,
   Check,
@@ -19,7 +19,7 @@ import {
   MoreVertical,
   FileCheck2,
   ShieldCheck,
-  Building2
+  Building2,
 } from 'lucide-react';
 import { Match } from '../types';
 import { CLUBS, COMMISSARIATO_INFO } from '../config/clubsData';
@@ -28,7 +28,7 @@ import {
   formatSeparatedFieldsTxt,
   downloadTextFile,
   createMailtoLink,
-  resolveMatchCategory
+  resolveMatchCategory,
 } from '../utils/pecGenerator';
 import { downloadMatchPecPdf } from '../utils/pdfGenerator';
 import { formatCurrentSendDate, generateProtocolloNumber } from '../utils/matchMerger';
@@ -71,6 +71,15 @@ export const MatchItem: React.FC<MatchItemProps> = ({
   const [customProtocollo, setCustomProtocollo] = useState<string>(match.protocollo || '');
   const [showQuickMenu, setShowQuickMenu] = useState<boolean>(false);
 
+  useEffect(() => {
+    if (!showQuickMenu) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowQuickMenu(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showQuickMenu]);
+
   const club = CLUBS[match.clubId] || CLUBS.CYNTHIA_1920;
   const pec = generatePecForMatch(match, useDynamicAsdName);
   const priority = getMatchPriority(match.data, match.status);
@@ -107,7 +116,10 @@ export const MatchItem: React.FC<MatchItemProps> = ({
       if (onUpdateSentDate) {
         onUpdateSentDate(now, prot);
       }
-      downloadMatchPecPdf({ ...match, status: 'inviata', pecSentDate: now, protocollo: prot }, useDynamicAsdName);
+      downloadMatchPecPdf(
+        { ...match, status: 'inviata', pecSentDate: now, protocollo: prot },
+        useDynamicAsdName
+      );
       onNotify?.(`PDF generato e gara contrassegnata come Inviata (Prot. ${prot})`);
     } else {
       const prot = match.protocollo || generateProtocolloNumber();
@@ -399,10 +411,10 @@ export const MatchItem: React.FC<MatchItemProps> = ({
           </div>
         </div>
 
-        {/* Center Match Grid: Teams & Schedule */}
-        <div className="py-3.5 grid grid-cols-1 md:grid-cols-12 gap-3 items-start md:items-center">
+        {/* Center Match Grid (Container-Query Responsive via .match-card-grid) */}
+        <div className="py-3.5 match-card-grid">
           {/* Teams & Sent Telemetry */}
-          <div className="md:col-span-7 space-y-1.5 min-w-0">
+          <div className="space-y-1.5 min-w-0">
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
               <span
                 className={`font-display text-base sm:text-[17px] tracking-tight ${
@@ -527,8 +539,8 @@ export const MatchItem: React.FC<MatchItemProps> = ({
           </div>
 
           {/* Right: Date, Time & Venue */}
-          <div className="md:col-span-5 md:text-right space-y-1.5 text-xs">
-            <div className="flex flex-wrap md:justify-end items-center gap-3 text-slate-700 tabular-nums">
+          <div className="match-card-schedule space-y-1.5 text-xs min-w-0">
+            <div className="flex flex-wrap items-center gap-3 text-slate-700 tabular-nums md:justify-end">
               <span className="inline-flex items-center gap-1.5 font-semibold text-slate-900">
                 <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                 <span>{match.data}</span>
@@ -539,10 +551,10 @@ export const MatchItem: React.FC<MatchItemProps> = ({
               </span>
             </div>
 
-            <div className="flex items-start md:justify-end gap-2 text-slate-600">
-              <div className="flex items-start gap-1.5 min-w-0">
+            <div className="flex items-start gap-2 text-slate-600 min-w-0">
+              <div className="flex items-start gap-1.5 min-w-0 flex-1">
                 <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
-                <span className="text-xs leading-snug line-clamp-1 text-left md:text-right" title={match.facilityText}>
+                <span className="text-xs leading-snug single-line-truncate" title={match.facilityText}>
                   {match.facilityText}
                 </span>
               </div>
@@ -561,7 +573,7 @@ export const MatchItem: React.FC<MatchItemProps> = ({
           </div>
         </div>
 
-        {/* Footer: Contact Info & Primary Actions */}
+        {/* Footer: Contact Info & Streamlined Action Toolbar */}
         <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
           {/* Unboxed Contact & President */}
           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
@@ -614,33 +626,36 @@ export const MatchItem: React.FC<MatchItemProps> = ({
               <span>PDF Attestazione</span>
             </button>
 
-            <button
-              type="button"
-              onClick={e => handleCopy(pec.oggetto, 'subject', 'Oggetto PEC', e)}
-              title="Copia Oggetto Mail (tutto maiuscolo)"
-              className="inline-flex items-center gap-1 h-8 px-2.5 text-xs font-medium rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              {copiedField === 'subject' ? (
-                <Check className="w-3.5 h-3.5 text-emerald-600" />
-              ) : (
-                <Copy className="w-3.5 h-3.5 text-slate-400" />
-              )}
-              <span>{copiedField === 'subject' ? 'Copiato' : 'Oggetto'}</span>
-            </button>
+            {/* Grouped Quick-Copy Segment */}
+            <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white divide-x divide-slate-200 overflow-hidden">
+              <button
+                type="button"
+                onClick={e => handleCopy(pec.oggetto, 'subject', 'Oggetto PEC', e)}
+                title="Copia Oggetto Mail (tutto maiuscolo)"
+                className="inline-flex items-center gap-1 h-8 px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {copiedField === 'subject' ? (
+                  <Check className="w-3.5 h-3.5 text-emerald-600" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5 text-slate-400" />
+                )}
+                <span>{copiedField === 'subject' ? 'Copiato' : 'Oggetto'}</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={e => handleCopy(pec.testoCompleto, 'body', 'Testo PEC', e)}
-              title="Copia Testo Completo PEC pronto per invio"
-              className="inline-flex items-center gap-1.5 h-8 px-2.5 text-xs font-medium rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              {copiedField === 'body' ? (
-                <Check className="w-3.5 h-3.5 text-emerald-600" />
-              ) : (
-                <Copy className="w-3.5 h-3.5 text-slate-400" />
-              )}
-              <span>{copiedField === 'body' ? 'Copiato' : 'Copia Testo'}</span>
-            </button>
+              <button
+                type="button"
+                onClick={e => handleCopy(pec.testoCompleto, 'body', 'Testo PEC', e)}
+                title="Copia Testo Completo PEC pronto per invio"
+                className="inline-flex items-center gap-1.5 h-8 px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {copiedField === 'body' ? (
+                  <Check className="w-3.5 h-3.5 text-emerald-600" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5 text-slate-400" />
+                )}
+                <span>{copiedField === 'body' ? 'Copiato' : 'Copia Testo'}</span>
+              </button>
+            </div>
 
             <button
               type="button"

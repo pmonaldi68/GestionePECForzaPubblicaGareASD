@@ -19,6 +19,22 @@ export const SCOPES = [
 export const DRIVE_FOLDER_NAME = 'Richieste PEC Forza Pubblica - Archivio';
 export const DRIVE_BACKUP_FILENAME = 'archivio_gare_pec_forza_pubblica.json';
 
+export class DriveAuthError extends Error {
+  code: 'DRIVE_SCOPE_MISSING' | 'DRIVE_TOKEN_EXPIRED';
+  grantedScopes?: string[];
+
+  constructor(
+    code: 'DRIVE_SCOPE_MISSING' | 'DRIVE_TOKEN_EXPIRED',
+    message: string,
+    grantedScopes?: string[]
+  ) {
+    super(message);
+    this.name = 'DriveAuthError';
+    this.code = code;
+    this.grantedScopes = grantedScopes;
+  }
+}
+
 // Initialize Firebase App & Auth
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 export const auth = getAuth(app);
@@ -26,12 +42,80 @@ export const auth = getAuth(app);
 const provider = new GoogleAuthProvider();
 SCOPES.forEach(s => provider.addScope(s));
 provider.setCustomParameters({
-  prompt: 'select_account'
+  // Force consent alongside account selection so Google always shows the Drive permission checkbox
+  // instead of silently reusing an older token without the drive.file scope.
+  prompt: 'consent select_account',
+  include_granted_scopes: 'true',
 });
 
 // In-memory token cache (DO NOT store in localStorage or sessionStorage per security guidelines)
 let cachedAccessToken: string | null = null;
 let isSigningIn = false;
+
+/**
+ * Verifies with Google OAuth2 tokeninfo that the obtained access token actually includes the Drive scope.
+ */
+async function verifyDriveScopeInToken(token: string): Promise<{ ok: boolean; scopes: string[] }> {
+  try {
+    const res = await fetch(`https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(token)}`);
+    if (!res.ok) {
+      return { ok: true, scopes: [] };
+    }
+    const data = await res.json();
+    const rawScope = typeof data?.scope === 'string' ? data.scope : '';
+    const scopes = rawScope.split(/\s+/).filter(Boolean);
+    const hasDrive =
+      scopes.includes('https://www.googleapis.com/auth/drive.file') ||
+      scopes.includes('https://www.googleapis.com/auth/drive');
+    return { ok: hasDrive, scopes };
+  } catch {
+    // If tokeninfo is blocked by network/extension, let the actual Drive request determine permissions
+    return { ok: true, scopes: [] };
+  }
+}
+
+/**
+ * Parses Google Drive API error responses into clean Italian error messages and typed auth errors.
+ */
+async function throwDriveApiError(res: Response, actionLabel: string): Promise<never> {
+  const rawText = await res.text();
+  let parsed: any = null;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch {
+    // plain text
+  }
+
+  const errObj = parsed?.error;
+  const reason =
+    errObj?.errors?.[0]?.reason ||
+    errObj?.details?.find((d: any) => d?.reason)?.reason ||
+    '';
+  const apiMessage = errObj?.message || rawText;
+
+  if (
+    res.status === 403 &&
+    (reason === 'ACCESS_TOKEN_SCOPE_INSUFFICIENT' ||
+      reason === 'insufficientPermissions' ||
+      String(apiMessage).toLowerCase().includes('insufficient permission'))
+  ) {
+    cachedAccessToken = null;
+    throw new DriveAuthError(
+      'DRIVE_SCOPE_MISSING',
+      'Permessi Google Drive mancanti nel token di accesso (ACCESS_TOKEN_SCOPE_INSUFFICIENT). Riconnetti il tuo account Google assicurandoti di spuntare la casella di consenso per Google Drive.'
+    );
+  }
+
+  if (res.status === 401) {
+    cachedAccessToken = null;
+    throw new DriveAuthError(
+      'DRIVE_TOKEN_EXPIRED',
+      'La sessione di accesso a Google Drive è scaduta. Riconnetti il tuo account Google per continuare.'
+    );
+  }
+
+  throw new Error(`${actionLabel}: ${apiMessage || `HTTP ${res.status}`}`);
+}
 
 /**
  * Initializes the auth listener to track authentication status and clear in-memory token on logout.
@@ -66,6 +150,16 @@ export const googleSignIn = async (): Promise<{ user: User; accessToken: string 
     const credential = GoogleAuthProvider.credentialFromResult(result);
     if (!credential?.accessToken) {
       throw new Error('Impossibile ottenere il token di accesso Google per Drive.');
+    }
+
+    const tokenCheck = await verifyDriveScopeInToken(credential.accessToken);
+    if (!tokenCheck.ok) {
+      cachedAccessToken = null;
+      throw new DriveAuthError(
+        'DRIVE_SCOPE_MISSING',
+        'Accesso eseguito ma il permesso Google Drive non è stato concesso. Nella finestra Google devi spuntare la casella per consentire accesso a Google Drive.',
+        tokenCheck.scopes
+      );
     }
 
     cachedAccessToken = credential.accessToken;
@@ -103,8 +197,7 @@ export async function findOrCreateAppFolder(token: string): Promise<string> {
   });
 
   if (!searchRes.ok) {
-    const errText = await searchRes.text();
-    throw new Error(`Errore durante la ricerca della cartella Drive: ${errText}`);
+    await throwDriveApiError(searchRes, 'Errore durante la ricerca della cartella Drive');
   }
 
   const searchData = await searchRes.json();
@@ -127,8 +220,7 @@ export async function findOrCreateAppFolder(token: string): Promise<string> {
   });
 
   if (!createRes.ok) {
-    const errText = await createRes.text();
-    throw new Error(`Errore creazione cartella su Google Drive: ${errText}`);
+    await throwDriveApiError(createRes, 'Errore creazione cartella su Google Drive');
   }
 
   const createData = await createRes.json();
@@ -153,7 +245,9 @@ export async function checkDriveBackupStatus(token: string): Promise<{
       headers: { Authorization: `Bearer ${token}` },
     });
 
-    if (!searchRes.ok) return null;
+    if (!searchRes.ok) {
+      await throwDriveApiError(searchRes, 'Errore verifica file su Google Drive');
+    }
     const data = await searchRes.json();
     if (!data.files || data.files.length === 0) {
       return { exists: false, folderId };
@@ -168,6 +262,9 @@ export async function checkDriveBackupStatus(token: string): Promise<{
       webViewLink: file.webViewLink,
     };
   } catch (err) {
+    if (err instanceof DriveAuthError) {
+      throw err;
+    }
     console.warn('Failed to check Drive backup status:', err);
     return null;
   }
@@ -233,6 +330,10 @@ export async function saveWorkspaceToGoogleDrive(
     headers: { Authorization: `Bearer ${token}` },
   });
 
+  if (!searchRes.ok) {
+    await throwDriveApiError(searchRes, 'Errore durante la verifica dei file su Google Drive');
+  }
+
   const searchData = await searchRes.json();
   const existingFile = searchData.files && searchData.files.length > 0 ? searchData.files[0] : null;
 
@@ -248,8 +349,7 @@ export async function saveWorkspaceToGoogleDrive(
     });
 
     if (!updateRes.ok) {
-      const err = await updateRes.text();
-      throw new Error(`Errore durante l'aggiornamento del file su Google Drive: ${err}`);
+      await throwDriveApiError(updateRes, "Errore durante l'aggiornamento del file su Google Drive");
     }
 
     const updated = await updateRes.json();
@@ -290,8 +390,7 @@ export async function saveWorkspaceToGoogleDrive(
     });
 
     if (!createRes.ok) {
-      const err = await createRes.text();
-      throw new Error(`Errore creazione file su Google Drive: ${err}`);
+      await throwDriveApiError(createRes, 'Errore creazione file su Google Drive');
     }
 
     const created = await createRes.json();
@@ -320,7 +419,7 @@ export async function loadWorkspaceFromGoogleDrive(token: string): Promise<{
   });
 
   if (!searchRes.ok) {
-    throw new Error('Impossibile verificare i file nella cartella Google Drive.');
+    await throwDriveApiError(searchRes, 'Impossibile verificare i file nella cartella Google Drive');
   }
 
   const searchData = await searchRes.json();
@@ -334,7 +433,7 @@ export async function loadWorkspaceFromGoogleDrive(token: string): Promise<{
   });
 
   if (!downloadRes.ok) {
-    throw new Error('Impossibile scaricare il file di archivio da Google Drive.');
+    await throwDriveApiError(downloadRes, 'Impossibile scaricare il file di archivio da Google Drive');
   }
 
   const payload: DriveSyncPayload = await downloadRes.json();

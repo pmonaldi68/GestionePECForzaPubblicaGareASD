@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Search,
   Home,
@@ -7,14 +7,17 @@ import {
   X,
   Calendar as CalendarIcon,
   List,
+  Table2,
   CalendarRange,
   EyeOff,
   CheckCircle2,
   AlertCircle,
-  FileSpreadsheet
+  FileSpreadsheet,
 } from 'lucide-react';
 import { ClubId, DateRangeFilter, DateRangePreset } from '../types';
 import { CLUBS } from '../config/clubsData';
+
+export type WorkspaceViewMode = 'list' | 'table' | 'calendar';
 
 interface FiltersBarProps {
   selectedClub: ClubId | 'ALL';
@@ -33,8 +36,8 @@ interface FiltersBarProps {
   selectedMatchIds: string[];
   onToggleSelectAll: () => void;
   isAllSelected: boolean;
-  viewMode: 'list' | 'calendar';
-  onToggleViewMode: (mode: 'list' | 'calendar') => void;
+  viewMode: WorkspaceViewMode;
+  onToggleViewMode: (mode: WorkspaceViewMode) => void;
   dateRange: DateRangeFilter;
   onDateRangeChange: (val: DateRangeFilter) => void;
   onOpenExportExcel?: () => void;
@@ -68,11 +71,40 @@ export const FiltersBar: React.FC<FiltersBarProps> = ({
   onOpenExportExcel,
 }) => {
   const [showCustomDateInputs, setShowCustomDateInputs] = useState(dateRange.preset === 'CUSTOM');
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  // Keyboard shortcut Ctrl+K / Cmd+K or "/" to focus quick search
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isInputFocused =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+      } else if (e.key === '/' && !isInputFocused) {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   const handlePresetSelect = (preset: DateRangePreset) => {
     if (preset === 'CUSTOM') {
       setShowCustomDateInputs(true);
-      onDateRangeChange({ preset: 'CUSTOM', startDate: dateRange.startDate || '', endDate: dateRange.endDate || '' });
+      onDateRangeChange({
+        preset: 'CUSTOM',
+        startDate: dateRange.startDate || '',
+        endDate: dateRange.endDate || '',
+      });
     } else {
       setShowCustomDateInputs(false);
       onDateRangeChange({ preset });
@@ -80,7 +112,7 @@ export const FiltersBar: React.FC<FiltersBarProps> = ({
   };
 
   return (
-    <div className="bg-white/95 backdrop-blur-xs border-b border-slate-200 sticky top-0 z-10">
+    <div className="bg-white/95 backdrop-blur-xs border-b border-slate-200 sticky top-0 z-20">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 space-y-2.5">
         {/* Row 1: Club Switcher & Mode/Status Segmented Controls */}
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
@@ -130,10 +162,14 @@ export const FiltersBar: React.FC<FiltersBarProps> = ({
             })}
           </div>
 
-          {/* Right Controls: View Mode, Solo Casa, Status */}
+          {/* Right Controls: View Mode (Elenco / Tabella / Calendario), Solo Casa, Status */}
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {/* View Mode Toggle */}
-            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 text-xs">
+            {/* 3-Way View Mode Toggle */}
+            <div
+              role="group"
+              aria-label="Modalità visualizzazione"
+              className="inline-flex rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 text-xs"
+            >
               <button
                 type="button"
                 onClick={() => onToggleViewMode('list')}
@@ -142,9 +178,23 @@ export const FiltersBar: React.FC<FiltersBarProps> = ({
                     ? 'bg-white text-slate-900 shadow-2xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
+                title="Visualizzazione a schede dettagliate"
               >
                 <List className="w-3.5 h-3.5" />
-                <span>Elenco</span>
+                <span>Schede</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onToggleViewMode('table')}
+                className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  viewMode === 'table'
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+                title="Visualizzazione tabellare compatta ad alta densità"
+              >
+                <Table2 className="w-3.5 h-3.5" />
+                <span>Tabella</span>
               </button>
               <button
                 type="button"
@@ -154,6 +204,7 @@ export const FiltersBar: React.FC<FiltersBarProps> = ({
                     ? 'bg-white text-blue-700 shadow-2xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
+                title="Visualizzazione calendario mensile e agenda"
               >
                 <CalendarIcon className="w-3.5 h-3.5" />
                 <span>Calendario</span>
@@ -221,20 +272,21 @@ export const FiltersBar: React.FC<FiltersBarProps> = ({
           </div>
         </div>
 
-        {/* Row 2: Search, Date Range, Category, Count & Select All */}
+        {/* Row 2: Search (with Ctrl+K hint), Date Range, Category, Count & Select All */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-slate-100">
           <div className="flex flex-1 flex-wrap items-center gap-2">
             {/* Search Input */}
-            <div className="relative min-w-[200px] flex-1 max-w-xs">
+            <div className="relative min-w-[210px] flex-1 max-w-xs">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
+                ref={searchInputRef}
                 type="text"
                 value={searchQuery}
                 onChange={e => onSearchChange(e.target.value)}
                 placeholder="Cerca squadra, data o girone..."
-                className="w-full h-8 pl-8 pr-7 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:bg-white transition-colors"
+                className="w-full h-8 pl-8 pr-12 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:bg-white transition-colors"
               />
-              {searchQuery && (
+              {searchQuery ? (
                 <button
                   type="button"
                   onClick={() => onSearchChange('')}
@@ -243,6 +295,13 @@ export const FiltersBar: React.FC<FiltersBarProps> = ({
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
+              ) : (
+                <kbd
+                  className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono font-medium text-slate-400 bg-white border border-slate-200 rounded absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                >
+                  Ctrl K
+                </kbd>
               )}
             </div>
 

@@ -8,8 +8,7 @@ import {
   Calendar, 
   Filter, 
   Download,
-  Clock,
-  Building2
+  AlertTriangle
 } from 'lucide-react';
 import { Match, ClubId, DateRangeFilter } from '../types';
 import { CLUBS } from '../config/clubsData';
@@ -41,6 +40,7 @@ export const ExportExcelModal: React.FC<ExportExcelModalProps> = ({
   useDynamicAsdName,
 }) => {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
@@ -51,26 +51,38 @@ export const ExportExcelModal: React.FC<ExportExcelModalProps> = ({
   const handleExportXlsx = () => {
     try {
       exportMatchesToXlsx(filteredMatches, undefined, useDynamicAsdName);
+      setErrorMessage(null);
       setSuccessMessage('File Excel (.xlsx) scaricato con successo!');
       setTimeout(() => setSuccessMessage(null), 3500);
     } catch (err: any) {
-      alert(`Errore durante l'esportazione Excel: ${err?.message}`);
+      setErrorMessage(`Errore durante l'esportazione Excel: ${err?.message || 'Errore sconosciuto'}`);
     }
   };
 
   const handleExportCsv = () => {
     try {
       exportMatchesToCsv(filteredMatches, undefined, useDynamicAsdName);
+      setErrorMessage(null);
       setSuccessMessage('File CSV (.csv con codifica UTF-8 BOM) scaricato con successo!');
       setTimeout(() => setSuccessMessage(null), 3500);
     } catch (err: any) {
-      alert(`Errore durante l'esportazione CSV: ${err?.message}`);
+      setErrorMessage(`Errore durante l'esportazione CSV: ${err?.message || 'Errore sconosciuto'}`);
     }
   };
 
   return (
-    <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs overflow-y-auto">
-      <div className="modal-panel bg-white rounded-2xl max-w-2xl w-full my-8 shadow-2xl border border-slate-200 overflow-hidden flex flex-col">
+    <div
+      className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs overflow-y-auto"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="export-excel-modal-title"
+        className="modal-panel bg-white rounded-2xl max-w-2xl w-full my-8 shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]"
+      >
         {/* Header */}
         <div className="px-6 py-4 border-b border-slate-200 bg-linear-to-r from-emerald-50 via-teal-50/60 to-slate-50 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
@@ -78,7 +90,7 @@ export const ExportExcelModal: React.FC<ExportExcelModalProps> = ({
               <FileSpreadsheet className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-slate-900">
+              <h2 id="export-excel-modal-title" className="text-base font-bold text-slate-900">
                 Esportazione Excel & CSV Gare Filtrate
               </h2>
               <p className="text-xs text-slate-500">
@@ -88,6 +100,7 @@ export const ExportExcelModal: React.FC<ExportExcelModalProps> = ({
           </div>
           <button
             onClick={onClose}
+            aria-label="Chiudi finestra"
             className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -95,7 +108,24 @@ export const ExportExcelModal: React.FC<ExportExcelModalProps> = ({
         </div>
 
         {/* Content */}
-        <div className="p-6 space-y-5">
+        <div className="p-6 space-y-5 overflow-y-auto">
+          {/* Error Banner */}
+          {errorMessage && (
+            <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs font-semibold flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                <span>{errorMessage}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setErrorMessage(null)}
+                className="text-rose-500 hover:text-rose-800 font-bold cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+          )}
+
           {/* Success Banner */}
           {successMessage && (
             <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-semibold flex items-center gap-2 animate-in fade-in">

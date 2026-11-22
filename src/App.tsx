@@ -3,8 +3,9 @@ import { flushSync } from 'react-dom';
 import { Match, ClubId, DateRangeFilter } from './types';
 import { SAMPLE_MATCHES } from './data/sampleMatches';
 import { Header } from './components/Header';
-import { FiltersBar } from './components/FiltersBar';
+import { FiltersBar, WorkspaceViewMode } from './components/FiltersBar';
 import { MatchItem } from './components/MatchItem';
+import { MatchTableView } from './components/MatchTableView';
 import { PecPreviewModal } from './components/PecPreviewModal';
 import { ImportModal } from './components/ImportModal';
 import { BatchExportModal } from './components/BatchExportModal';
@@ -20,7 +21,7 @@ import { ChangeClubModal } from './components/ChangeClubModal';
 import { GoogleDriveSyncModal } from './components/GoogleDriveSyncModal';
 import { User } from 'firebase/auth';
 import { initAuth } from './services/googleDriveService';
-import { Calendar, AlertCircle, AlertTriangle, Home, CheckSquare, Plus, FileSpreadsheet, EyeOff, CheckCircle2, Trash2, Building2, Printer, ChevronDown, X } from 'lucide-react';
+import { Calendar, AlertTriangle, Home, EyeOff, CheckCircle2, Trash2, Building2, Printer, ChevronDown, ArrowUp, X } from 'lucide-react';
 import { downloadAllDraftsAsZip, resolveMatchCategory, resolveFacilityText } from './utils/pecGenerator';
 import { downloadAllPdfsAsZip, downloadConcatenatedPecPdf } from './utils/pdfGenerator';
 import { fetchGoogleSheetCsv, parseRawText, DEFAULT_COLUMN_MAPPING, isRiposoMatch } from './utils/sheetParser';
@@ -116,8 +117,9 @@ export default function App() {
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [syncError, setSyncError] = useState<string | null>(null);
 
-  // View Mode: 'list' or 'calendar'
-  const [viewMode, setViewMode] = useState<'list' | 'calendar'>('list');
+  // View Mode: 'list', 'table', or 'calendar'
+  const [viewMode, setViewMode] = useState<WorkspaceViewMode>('list');
+  const [showScrollTop, setShowScrollTop] = useState<boolean>(false);
 
   // Filters State
   const [selectedClub, setSelectedClub] = useState<ClubId | 'ALL'>('ALL');
@@ -176,6 +178,59 @@ export default function App() {
       });
     });
   }, []);
+
+  // Track scroll depth for non-intrusive scroll-to-top button
+  useEffect(() => {
+    const onScroll = () => {
+      setShowScrollTop(window.scrollY > 420);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  // Global Escape key dismissal for open modals
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (facilityModalMatch) {
+        setFacilityModalMatch(null);
+      } else if (changeStatusTargetMatches) {
+        setChangeStatusTargetMatches(null);
+      } else if (changeClubTargetMatches) {
+        setChangeClubTargetMatches(null);
+      } else if (isDeleteConfirmOpen) {
+        setIsDeleteConfirmOpen(false);
+      } else if (activePreviewMatch) {
+        setActivePreviewMatch(null);
+      } else if (isImportModalOpen) {
+        setIsImportModalOpen(false);
+      } else if (isBatchExportOpen) {
+        setIsBatchExportOpen(false);
+      } else if (isExportExcelOpen) {
+        setIsExportExcelOpen(false);
+      } else if (isBackupRestoreOpen) {
+        setIsBackupRestoreOpen(false);
+      } else if (isSettingsOpen) {
+        setIsSettingsOpen(false);
+      } else if (isDriveSyncModalOpen) {
+        setIsDriveSyncModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    facilityModalMatch,
+    changeStatusTargetMatches,
+    changeClubTargetMatches,
+    isDeleteConfirmOpen,
+    activePreviewMatch,
+    isImportModalOpen,
+    isBatchExportOpen,
+    isExportExcelOpen,
+    isBackupRestoreOpen,
+    isSettingsOpen,
+    isDriveSyncModalOpen,
+  ]);
 
   // Initialize Firebase Auth listener for Google Drive Sync
   useEffect(() => {
@@ -774,6 +829,8 @@ export default function App() {
           showToast('Archivio attestazioni PDF generato e scaricato');
         }}
         activeStatusFilter={statusFilter}
+        onlyHomeMatches={onlyHomeMatches}
+        onToggleOnlyHome={val => runViewTransition(() => setOnlyHomeMatches(val))}
         onQuickStatusFilter={status => runViewTransition(() => setStatusFilter(status))}
       />
 
@@ -818,75 +875,7 @@ export default function App() {
       />
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5">
-        {/* Bulk Action Bar for Selected Matches in List View */}
-        {selectedMatchIds.length > 0 && (
-          <div className="mb-4 bg-slate-900 border border-slate-800 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-white shadow-md modal-panel">
-            <div className="flex items-center gap-3">
-              <span className="font-display font-bold text-white tabular-nums">
-                {selectedMatchIds.length} {selectedMatchIds.length === 1 ? 'gara selezionata' : 'gare selezionate'}
-              </span>
-              <span className="hidden sm:inline text-slate-400">
-                Azioni rapide sulle gare spuntate
-              </span>
-            </div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <button
-                type="button"
-                onClick={() => {
-                  handleExportSelectedMergedPdf();
-                  showToast(`PDF unico generato per ${selectedMatchIds.length} gare`);
-                }}
-                className="inline-flex items-center gap-1.5 h-8 px-3 bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-lg transition-colors cursor-pointer text-xs whitespace-nowrap shrink-0"
-                title="Esporta direttamente in un unico file PDF unito tutte le richieste PEC selezionate (1 pagina per gara)"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                <span>PDF Unito ({selectedMatchIds.length})</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setChangeClubTargetMatches(matches.filter(m => selectedMatchIds.includes(m.id)))}
-                className="inline-flex items-center gap-1.5 h-8 px-3 bg-slate-800 hover:bg-slate-700 text-white font-semibold rounded-lg border border-slate-700 transition-colors cursor-pointer text-xs whitespace-nowrap shrink-0"
-                title="Varia la società, il presidente o la condizione casa/trasferta per le gare selezionate"
-              >
-                <Building2 className="w-3.5 h-3.5 text-blue-400" />
-                <span>Varia Società</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setChangeStatusTargetMatches(matches.filter(m => selectedMatchIds.includes(m.id)))}
-                className="inline-flex items-center gap-1.5 h-8 px-3 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-lg transition-colors cursor-pointer text-xs whitespace-nowrap shrink-0"
-                title="Procedura per variare lo stato di tutte le gare selezionate"
-              >
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Varia Stato</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsBatchExportOpen(true)}
-                className="inline-flex items-center gap-1.5 h-8 px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium rounded-lg border border-slate-700 transition-colors cursor-pointer text-xs whitespace-nowrap shrink-0"
-              >
-                Altre Opzioni
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsDeleteConfirmOpen(true)}
-                className="inline-flex items-center gap-1.5 h-8 px-3 bg-rose-600 hover:bg-rose-500 text-white font-semibold rounded-lg transition-colors cursor-pointer text-xs whitespace-nowrap shrink-0"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Elimina ({selectedMatchIds.length})</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedMatchIds([])}
-                className="h-8 px-2.5 text-slate-400 hover:text-white transition-colors cursor-pointer text-xs"
-              >
-                Deseleziona
-              </button>
-            </div>
-          </div>
-        )}
-
+      <main className={`flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 ${selectedMatchIds.length > 0 ? 'pb-24' : ''}`}>
         {/* Urgent Upcoming Matches Alert Banner (Within next 3 days) */}
         {urgentUnsentMatches.length > 0 && statusFilter !== 'inviata' && (
           <div className="mb-3 bg-rose-50/90 border border-rose-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs text-rose-950">
@@ -912,7 +901,7 @@ export default function App() {
           </div>
         )}
 
-        {/* Unified Compact Operational Context Strip (Replaces stacked multi-banners per content-first-noise-reduction) */}
+        {/* Unified Compact Operational Context Strip */}
         {(onlyHomeMatches || (statusFilter === 'da_inviare' && totalSentCount > 0)) && (
           <div className="mb-4 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-600">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -973,13 +962,31 @@ export default function App() {
           </div>
         )}
 
-        {/* Content: Calendar View vs List View (with View Transitions API container) */}
+        {/* Content: Calendar vs Table vs Card List (with View Transitions API container) */}
         <div className="workspace-transition-region">
           {viewMode === 'calendar' ? (
             <CalendarView
               matches={filteredMatches}
               onSelectMatch={match => setActivePreviewMatch(match)}
               selectedClub={selectedClub}
+            />
+          ) : viewMode === 'table' && filteredMatches.length > 0 ? (
+            <MatchTableView
+              matches={filteredMatches}
+              selectedMatchIds={selectedMatchIds}
+              isAllSelected={isAllFilteredSelected}
+              onToggleSelectAll={handleToggleSelectAll}
+              onToggleSelect={handleToggleSelectMatch}
+              onViewDetails={match => setActivePreviewMatch(match)}
+              onToggleStatus={handleToggleStatus}
+              onToggleIsHome={handleToggleIsHome}
+              useDynamicAsdName={useDynamicAsdName}
+              onChangeFacility={match => setFacilityModalMatch(match)}
+              onUpdateSentDate={handleUpdateSentDate}
+              onUpdateProtocollo={handleUpdateProtocollo}
+              onChangeStatus={match => setChangeStatusTargetMatches([match])}
+              onChangeClub={match => setChangeClubTargetMatches([match])}
+              onNotify={showToast}
             />
           ) : filteredMatches.length > 0 ? (
             <div className="space-y-3">
@@ -1062,12 +1069,100 @@ export default function App() {
         </div>
       </main>
 
-      {/* Non-intrusive Toast Notification (GoogleChrome/modern-web-guidance) */}
+      {/* Floating Bottom Sticky Bulk Action Dock (Accessible at any scroll position) */}
+      {selectedMatchIds.length > 0 && (
+        <div
+          role="region"
+          aria-label="Azioni rapide sulle gare selezionate"
+          className="bulk-dock-enter fixed bottom-4 left-1/2 -translate-x-1/2 z-30 max-w-[95vw] w-fit bg-slate-900/95 backdrop-blur-md border border-slate-700/80 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-center gap-2.5 text-xs text-white shadow-2xl"
+        >
+          <span className="font-display font-bold text-white tabular-nums pr-1 border-r border-slate-700 whitespace-nowrap">
+            {selectedMatchIds.length}{' '}
+            {selectedMatchIds.length === 1 ? 'selezionata' : 'selezionate'}
+          </span>
+
+          <button
+            type="button"
+            onClick={() => {
+              handleExportSelectedMergedPdf();
+              showToast(`PDF unico generato per ${selectedMatchIds.length} gare`);
+            }}
+            className="inline-flex items-center gap-1.5 h-8 px-3 bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-lg transition-colors cursor-pointer text-xs whitespace-nowrap shrink-0"
+            title="Esporta direttamente in un unico file PDF unito tutte le richieste PEC selezionate (1 pagina per gara)"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            <span>PDF Unito ({selectedMatchIds.length})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setChangeClubTargetMatches(matches.filter(m => selectedMatchIds.includes(m.id)))}
+            className="inline-flex items-center gap-1.5 h-8 px-3 bg-slate-800 hover:bg-slate-700 text-white font-semibold rounded-lg border border-slate-700 transition-colors cursor-pointer text-xs whitespace-nowrap shrink-0"
+            title="Varia la società, il presidente o la condizione casa/trasferta per le gare selezionate"
+          >
+            <Building2 className="w-3.5 h-3.5 text-blue-400" />
+            <span>Varia Società</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setChangeStatusTargetMatches(matches.filter(m => selectedMatchIds.includes(m.id)))}
+            className="inline-flex items-center gap-1.5 h-8 px-3 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-lg transition-colors cursor-pointer text-xs whitespace-nowrap shrink-0"
+            title="Procedura per variare lo stato di tutte le gare selezionate"
+          >
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            <span>Varia Stato</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsBatchExportOpen(true)}
+            className="inline-flex items-center gap-1.5 h-8 px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium rounded-lg border border-slate-700 transition-colors cursor-pointer text-xs whitespace-nowrap shrink-0"
+          >
+            Altre Opzioni
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsDeleteConfirmOpen(true)}
+            className="inline-flex items-center gap-1.5 h-8 px-3 bg-rose-600 hover:bg-rose-500 text-white font-semibold rounded-lg transition-colors cursor-pointer text-xs whitespace-nowrap shrink-0"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            <span>Elimina</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSelectedMatchIds([])}
+            className="h-8 px-2 text-slate-400 hover:text-white transition-colors cursor-pointer text-xs whitespace-nowrap"
+            title="Annulla selezione"
+          >
+            Deseleziona
+          </button>
+        </div>
+      )}
+
+      {/* Quick Scroll-to-Top Control */}
+      {showScrollTop && (
+        <button
+          type="button"
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          aria-label="Torna in cima"
+          title="Torna in cima"
+          className={`fixed right-5 z-20 w-10 h-10 rounded-full bg-white border border-slate-200 shadow-lg text-slate-700 hover:text-slate-900 hover:bg-slate-50 flex items-center justify-center transition-all cursor-pointer ${
+            selectedMatchIds.length > 0 ? 'bottom-20' : 'bottom-5'
+          }`}
+        >
+          <ArrowUp className="w-4 h-4" />
+        </button>
+      )}
+
+      {/* Non-intrusive Toast Notification (Top-Right to avoid collisions with Bulk Dock) */}
       {toastMessage && (
         <div
           role="status"
           aria-live="polite"
-          className="toast-enter fixed bottom-5 right-5 z-50 max-w-sm bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-lg border border-slate-800 flex items-center gap-2.5 text-xs font-medium"
+          className="toast-enter fixed top-20 right-5 z-50 max-w-sm bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-lg border border-slate-800 flex items-center gap-2.5 text-xs font-medium"
         >
           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
           <span className="flex-1">{toastMessage}</span>

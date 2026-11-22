@@ -28,7 +28,8 @@ import {
   loadWorkspaceFromGoogleDrive,
   checkDriveBackupStatus,
   getAccessToken,
-  DriveSyncPayload
+  DriveSyncPayload,
+  DriveAuthError
 } from '../services/googleDriveService';
 import { mergeMatchesPreservingSent, ensureUniqueMatchIds } from '../utils/matchMerger';
 import { STATUS_REGISTRY_STORAGE_KEY } from '../utils/statusRegistry';
@@ -74,6 +75,9 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
   } | null>(null);
   const [isCheckingCloud, setIsCheckingCloud] = useState<boolean>(false);
 
+  // Permission recovery state
+  const [needsDriveReauth, setNeedsDriveReauth] = useState<boolean>(false);
+
   // Confirmation dialogs
   const [confirmSaveOpen, setConfirmSaveOpen] = useState<boolean>(false);
   const [confirmLoadOpen, setConfirmLoadOpen] = useState<boolean>(false);
@@ -85,6 +89,7 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
     if (isOpen && user) {
       setIsCheckingCloud(true);
       setErrorMessage(null);
+      setNeedsDriveReauth(false);
       getAccessToken()
         .then(token => {
           if (!token) {
@@ -99,7 +104,14 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
           }
         })
         .catch(err => {
-          console.warn('Error checking drive backup:', err);
+          if (!isMounted) return;
+          if (err instanceof DriveAuthError || err?.code === 'DRIVE_SCOPE_MISSING' || err?.code === 'DRIVE_TOKEN_EXPIRED') {
+            setNeedsDriveReauth(true);
+            setCloudStatus(null);
+            setErrorMessage(err.message);
+          } else {
+            console.warn('Error checking drive backup:', err);
+          }
         })
         .finally(() => {
           if (isMounted) setIsCheckingCloud(false);
@@ -119,6 +131,7 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
   const handleSignIn = async () => {
     setIsLoading(true);
     setErrorMessage(null);
+    setNeedsDriveReauth(false);
     try {
       const res = await googleSignIn();
       if (res) {
@@ -131,7 +144,11 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
       }
     } catch (err: any) {
       const host = typeof window !== 'undefined' ? window.location.hostname : '';
-      if (err?.code === 'auth/popup-closed-by-user') {
+      if (err instanceof DriveAuthError || err?.code === 'DRIVE_SCOPE_MISSING' || err?.code === 'DRIVE_TOKEN_EXPIRED') {
+        setNeedsDriveReauth(true);
+        setCloudStatus(null);
+        setErrorMessage(err.message);
+      } else if (err?.code === 'auth/popup-closed-by-user') {
         setErrorMessage('Accesso annullato: la finestra di accesso Google è stata chiusa.');
       } else if (err?.code === 'auth/popup-blocked') {
         setErrorMessage('Il browser ha bloccato il popup di accesso Google. Consenti i popup per questo sito e riprova.');
@@ -199,7 +216,13 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
         modifiedTime: res.modifiedTime,
       });
     } catch (err: any) {
-      setErrorMessage(`Errore durante il salvataggio su Google Drive: ${err?.message || err}`);
+      if (err instanceof DriveAuthError || err?.code === 'DRIVE_SCOPE_MISSING' || err?.code === 'DRIVE_TOKEN_EXPIRED') {
+        setNeedsDriveReauth(true);
+        setCloudStatus(null);
+        setErrorMessage(err.message);
+      } else {
+        setErrorMessage(`Errore durante il salvataggio su Google Drive: ${err?.message || err}`);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -267,15 +290,33 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
         webViewLink: prev?.webViewLink,
       }));
     } catch (err: any) {
-      setErrorMessage(`Errore durante il caricamento da Google Drive: ${err?.message || err}`);
+      if (err instanceof DriveAuthError || err?.code === 'DRIVE_SCOPE_MISSING' || err?.code === 'DRIVE_TOKEN_EXPIRED') {
+        setNeedsDriveReauth(true);
+        setCloudStatus(null);
+        setErrorMessage(err.message);
+      } else {
+        setErrorMessage(`Errore durante il caricamento da Google Drive: ${err?.message || err}`);
+      }
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs overflow-y-auto">
-      <div className="modal-panel bg-white rounded-2xl max-w-2xl w-full my-8 shadow-2xl border border-slate-200 overflow-hidden flex flex-col">
+    <div
+      className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs overflow-y-auto"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !confirmSaveOpen && !confirmLoadOpen) {
+          onClose();
+        }
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="drive-sync-modal-title"
+        className="modal-panel bg-white rounded-2xl max-w-2xl w-full my-8 shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]"
+      >
         {/* Header */}
         <div className="px-6 py-4 border-b border-slate-200 bg-linear-to-r from-blue-50 via-sky-50 to-slate-50 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
@@ -284,10 +325,10 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-base font-bold text-slate-900">
+                <h2 id="drive-sync-modal-title" className="text-base font-bold text-slate-900">
                   Sincronizzazione Google Drive
                 </h2>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 border border-blue-200">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-blue-100 text-blue-800 border border-blue-200">
                   Multi-Dispositivo
                 </span>
               </div>
@@ -298,6 +339,7 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
           </div>
           <button
             onClick={onClose}
+            aria-label="Chiudi finestra"
             className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -314,15 +356,37 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
           )}
 
           {errorMessage && (
-            <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs font-semibold flex items-center gap-2 animate-in fade-in">
-              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
-              <div className="flex-1">{errorMessage}</div>
-              <button
-                onClick={() => setErrorMessage(null)}
-                className="text-rose-500 hover:text-rose-800 text-xs font-bold"
-              >
-                ✕
-              </button>
+            <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-900 rounded-xl text-xs space-y-2.5 animate-in fade-in">
+              <div className="flex items-start gap-2 font-semibold">
+                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <div className="flex-1 leading-relaxed">{errorMessage}</div>
+                <button
+                  onClick={() => { setErrorMessage(null); setNeedsDriveReauth(false); }}
+                  className="text-rose-500 hover:text-rose-800 text-xs font-bold cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+              {needsDriveReauth && (
+                <div className="pl-6 space-y-2 border-t border-rose-200/70 pt-2">
+                  <ul className="list-disc pl-4 space-y-1 text-[11px] text-rose-800">
+                    <li>
+                      Nella finestra di accesso Google, <strong>spunta la casella</strong> per consentire l&apos;accesso ai file creati dall&apos;app su Google Drive.
+                    </li>
+                    <li>
+                      Se il blocco persiste, verifica su <strong>Google Cloud Console → API e servizi → Schermata consenso OAuth</strong> che l&apos;ambito <code className="bg-rose-100 px-1 rounded">.../auth/drive.file</code> sia presente e che la tua email sia tra gli utenti di test (se l&apos;app è in modalità Test).
+                    </li>
+                  </ul>
+                  <button
+                    onClick={handleSignIn}
+                    disabled={isLoading}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold shadow-xs transition-colors cursor-pointer"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+                    <span>Riconnetti Google e Concedi Permessi Drive</span>
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -558,14 +622,24 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
 
       {/* CONFIRMATION MODAL: SAVE TO DRIVE */}
       {confirmSaveOpen && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+        <div
+          className="modal-backdrop fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-xs"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setConfirmSaveOpen(false);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="drive-confirm-save-title"
+            className="modal-panel bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4"
+          >
             <div className="flex items-center gap-3 text-blue-700">
               <div className="w-10 h-10 rounded-xl bg-blue-100 flex items-center justify-center">
                 <UploadCloud className="w-5 h-5 text-blue-600" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-slate-900">
+                <h3 id="drive-confirm-save-title" className="text-sm font-bold text-slate-900">
                   Conferma Salvataggio su Google Drive
                 </h3>
                 <span className="text-xs text-slate-500">
@@ -617,14 +691,24 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
 
       {/* CONFIRMATION MODAL: LOAD FROM DRIVE */}
       {confirmLoadOpen && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+        <div
+          className="modal-backdrop fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-xs"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setConfirmLoadOpen(false);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="drive-confirm-load-title"
+            className="modal-panel bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4"
+          >
             <div className="flex items-center gap-3 text-emerald-700">
               <div className="w-10 h-10 rounded-xl bg-emerald-100 flex items-center justify-center">
                 <DownloadCloud className="w-5 h-5 text-emerald-600" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-slate-900">
+                <h3 id="drive-confirm-load-title" className="text-sm font-bold text-slate-900">
                   Conferma Caricamento da Google Drive
                 </h3>
                 <span className="text-xs text-slate-500">
