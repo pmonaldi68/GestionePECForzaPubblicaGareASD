@@ -539,11 +539,12 @@ export async function fetchGoogleSheetCsv(url: string): Promise<string> {
   }
 
   const gvizUrl = getGoogleSheetsGvizCsvUrl(url);
-  const isStaticGithubPages =
-    typeof window !== 'undefined' && window.location.hostname.endsWith('github.io');
+  const canUseDevProxy =
+    import.meta.env.DEV &&
+    !(typeof window !== 'undefined' && window.location.hostname.endsWith('github.io'));
 
-  // 1. In dev/Node server environments, try local proxy first (no CORS limits)
-  if (!isStaticGithubPages) {
+  // 1. In local Vite dev server environments, try local proxy first (no CORS limits)
+  if (canUseDevProxy) {
     try {
       const proxyRes = await fetch(`/api/fetch-sheet?url=${encodeURIComponent(csvUrl)}`);
       if (proxyRes.ok) {
