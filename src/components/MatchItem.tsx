@@ -48,6 +48,7 @@ interface MatchItemProps {
   onChangeStatus?: () => void;
   onChangeClub?: () => void;
   onNotify?: (message: string) => void;
+  onContextMenu?: (match: Match, e: React.MouseEvent) => void;
 }
 
 export const MatchItem: React.FC<MatchItemProps> = ({
@@ -64,11 +65,13 @@ export const MatchItem: React.FC<MatchItemProps> = ({
   onChangeStatus,
   onChangeClub,
   onNotify,
+  onContextMenu,
 }) => {
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [isEditingSentDate, setIsEditingSentDate] = useState<boolean>(false);
   const [customSentDate, setCustomSentDate] = useState<string>(match.pecSentDate || '');
   const [customProtocollo, setCustomProtocollo] = useState<string>(match.protocollo || '');
+  const [inlineTouched, setInlineTouched] = useState<boolean>(false);
   const [showQuickMenu, setShowQuickMenu] = useState<boolean>(false);
 
   useEffect(() => {
@@ -131,14 +134,21 @@ export const MatchItem: React.FC<MatchItemProps> = ({
     }
   };
 
+  const isInlineDateValid = customSentDate.trim().length >= 6;
+  const isInlineProtValid = customProtocollo.trim().length >= 4;
+
   const handleSaveSentDate = (e: React.FormEvent) => {
     e.preventDefault();
+    setInlineTouched(true);
+    if (!isInlineDateValid || !isInlineProtValid) return;
+
     const dateToSave = customSentDate.trim() || formatCurrentSendDate();
     const protToSave = customProtocollo.trim() || match.protocollo || generateProtocolloNumber();
     if (onUpdateSentDate) {
       onUpdateSentDate(dateToSave, protToSave);
     }
     setIsEditingSentDate(false);
+    setInlineTouched(false);
     onNotify?.('Data invio e numero protocollo aggiornati');
   };
 
@@ -152,6 +162,7 @@ export const MatchItem: React.FC<MatchItemProps> = ({
       onUpdateSentDate(now, prot);
     }
     setIsEditingSentDate(false);
+    setInlineTouched(false);
     onNotify?.('Impostati data corrente e nuovo protocollo');
   };
 
@@ -163,19 +174,25 @@ export const MatchItem: React.FC<MatchItemProps> = ({
 
   return (
     <article
-      className={`match-card-container rounded-xl border transition-colors duration-150 relative ${
+      onContextMenu={e => {
+        if (onContextMenu) {
+          e.preventDefault();
+          onContextMenu(match, e);
+        }
+      }}
+      className={`match-card-container hc-border rounded-xl border transition-colors duration-150 relative ${
         isSelected
-          ? 'border-blue-500 ring-2 ring-blue-500/15 bg-white'
+          ? 'border-blue-500 ring-2 ring-blue-500/15 bg-white dark:bg-slate-900 dark:border-blue-500'
           : match.status === 'inviata'
-          ? 'border-emerald-200 bg-emerald-50/15 hover:border-emerald-300'
+          ? 'border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/15 dark:bg-emerald-950/20 hover:border-emerald-300 dark:hover:border-emerald-700'
           : priority.isUpcoming
-          ? 'border-amber-300 bg-amber-50/20 hover:border-amber-400'
-          : 'border-slate-200 bg-white hover:border-slate-300'
+          ? 'border-amber-300 dark:border-amber-700/70 bg-amber-50/20 dark:bg-amber-950/20 hover:border-amber-400 dark:hover:border-amber-600'
+          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700'
       }`}
     >
-      <div className="p-4 sm:px-5 sm:py-4">
+      <div className="density-card-body sm:px-5">
         {/* Top Metadata & State Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
           {/* Left: Checkbox + Unboxed Club & Category Metadata */}
           <div className="flex flex-wrap items-center gap-2 min-w-0">
             <input
@@ -183,7 +200,7 @@ export const MatchItem: React.FC<MatchItemProps> = ({
               checked={isSelected}
               onChange={onToggleSelect}
               aria-label={`Seleziona gara ${match.squadraCasa} vs ${match.squadraOspite}`}
-              className="w-4 h-4 rounded border-slate-300 cursor-pointer shrink-0"
+              className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 cursor-pointer shrink-0"
             />
 
             {onChangeClub ? (
@@ -193,7 +210,7 @@ export const MatchItem: React.FC<MatchItemProps> = ({
                   e.stopPropagation();
                   onChangeClub();
                 }}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900 hover:text-blue-700 transition-colors cursor-pointer group"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-slate-100 hover:text-blue-700 dark:hover:text-blue-400 transition-colors cursor-pointer group"
                 title="Clicca per variare società, presidente o condizione casa/trasferta"
               >
                 <span
@@ -202,10 +219,10 @@ export const MatchItem: React.FC<MatchItemProps> = ({
                   aria-hidden="true"
                 />
                 <span className="group-hover:underline underline-offset-2">{club.name}</span>
-                <Building2 className="w-3 h-3 text-slate-400 group-hover:text-blue-600 transition-colors" />
+                <Building2 className="w-3 h-3 text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors" />
               </button>
             ) : (
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-slate-100">
                 <span
                   className="w-2.5 h-2.5 rounded-xs shrink-0"
                   style={{ backgroundColor: club.primaryColor }}
@@ -215,20 +232,20 @@ export const MatchItem: React.FC<MatchItemProps> = ({
               </span>
             )}
 
-            <span aria-hidden="true" className="text-slate-300 text-xs">·</span>
+            <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 text-xs">·</span>
 
-            <span className="text-xs font-medium text-slate-600 truncate">
+            <span className="text-xs font-medium text-slate-600 dark:text-slate-400 truncate">
               {match.category || match.campionato}
             </span>
 
             {priority.isUpcoming && match.status !== 'inviata' && (
               <>
-                <span aria-hidden="true" className="text-slate-300 text-xs">·</span>
+                <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 text-xs">·</span>
                 <span
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-amber-800"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-amber-800 dark:text-amber-300"
                   title={`Partita entro 3 giorni: ${priority.label}`}
                 >
-                  <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                  <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
                   <span>{priority.label}</span>
                 </span>
               </>
@@ -246,11 +263,11 @@ export const MatchItem: React.FC<MatchItemProps> = ({
               title="Clicca per invertire Casa / Trasferta"
               className={`inline-flex items-center gap-1 h-7 px-2 text-[11px] font-semibold rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 match.isHome
-                  ? 'bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100'
-                  : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                  ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-900 dark:text-amber-300 border-amber-200 dark:border-amber-800 hover:bg-amber-100 dark:hover:bg-amber-900/60'
+                  : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
               }`}
             >
-              <Home className={`w-3 h-3 ${match.isHome ? 'text-amber-600' : 'text-slate-400'}`} />
+              <Home className={`w-3 h-3 ${match.isHome ? 'text-amber-600 dark:text-amber-400' : 'text-slate-400'}`} />
               <span>{match.isHome ? 'In Casa' : 'Trasferta'}</span>
             </button>
 
@@ -262,8 +279,8 @@ export const MatchItem: React.FC<MatchItemProps> = ({
               }}
               className={`inline-flex items-center gap-1 h-7 px-2.5 text-[11px] font-semibold rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 match.status === 'inviata'
-                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
-                  : 'bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100'
+                  ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
+                  : 'bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800 hover:bg-rose-100 dark:hover:bg-rose-900/60'
               }`}
               title={
                 match.status === 'inviata'
@@ -273,12 +290,12 @@ export const MatchItem: React.FC<MatchItemProps> = ({
             >
               {match.status === 'inviata' ? (
                 <>
-                  <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
+                  <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <span>PEC Inviata</span>
                 </>
               ) : (
                 <>
-                  <AlertCircle className="w-3 h-3 text-rose-600 shrink-0" />
+                  <AlertCircle className="w-3 h-3 text-rose-600 dark:text-rose-400 shrink-0" />
                   <span>Da Inviare</span>
                 </>
               )}
@@ -291,7 +308,7 @@ export const MatchItem: React.FC<MatchItemProps> = ({
                   e.stopPropagation();
                   onChangeStatus();
                 }}
-                className="inline-flex items-center gap-1 h-7 px-2 text-[11px] font-medium rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1 h-7 px-2 text-[11px] font-medium rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 title="Modifica stato, data invio, protocollo e note"
               >
                 <Edit2 className="w-3 h-3 text-slate-400" />
@@ -309,7 +326,7 @@ export const MatchItem: React.FC<MatchItemProps> = ({
                 }}
                 aria-label="Altre azioni gara"
                 aria-expanded={showQuickMenu}
-                className="inline-flex items-center justify-center w-7 h-7 text-slate-400 hover:text-slate-800 hover:bg-slate-100 rounded-md transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center w-7 h-7 text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md transition-colors cursor-pointer"
                 title="Altre azioni"
               >
                 <MoreVertical className="w-4 h-4" />
@@ -324,7 +341,7 @@ export const MatchItem: React.FC<MatchItemProps> = ({
                       setShowQuickMenu(false);
                     }}
                   />
-                  <div className="modal-panel absolute right-0 top-full mt-1.5 w-56 bg-white rounded-xl shadow-lg border border-slate-200 py-1.5 z-30 text-xs">
+                  <div className="modal-panel absolute right-0 top-full mt-1.5 w-56 bg-white dark:bg-slate-900 rounded-xl shadow-lg border border-slate-200 dark:border-slate-700 py-1.5 z-30 text-xs">
                     {onChangeClub && (
                       <button
                         type="button"
@@ -333,9 +350,9 @@ export const MatchItem: React.FC<MatchItemProps> = ({
                           setShowQuickMenu(false);
                           onChangeClub();
                         }}
-                        className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2 text-slate-800 font-medium cursor-pointer"
+                        className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 text-slate-800 dark:text-slate-200 font-medium cursor-pointer"
                       >
-                        <Building2 className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                        <Building2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
                         <span>Varia Società e Presidente...</span>
                       </button>
                     )}
@@ -347,9 +364,9 @@ export const MatchItem: React.FC<MatchItemProps> = ({
                           setShowQuickMenu(false);
                           onChangeStatus();
                         }}
-                        className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2 text-slate-800 font-medium cursor-pointer"
+                        className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 text-slate-800 dark:text-slate-200 font-medium cursor-pointer"
                       >
-                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                         <span>Varia Stato e Protocollo...</span>
                       </button>
                     )}
@@ -360,9 +377,9 @@ export const MatchItem: React.FC<MatchItemProps> = ({
                         setShowQuickMenu(false);
                         onToggleStatus();
                       }}
-                      className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2 text-slate-700 cursor-pointer"
+                      className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 text-slate-700 dark:text-slate-300 cursor-pointer"
                     >
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                       <span>
                         {match.status === 'inviata' ? 'Segna come Da Inviare' : 'Segna PEC Inviata Oggi'}
                       </span>
@@ -374,12 +391,12 @@ export const MatchItem: React.FC<MatchItemProps> = ({
                         setShowQuickMenu(false);
                         onChangeFacility();
                       }}
-                      className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2 text-slate-700 cursor-pointer"
+                      className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 text-slate-700 dark:text-slate-300 cursor-pointer"
                     >
-                      <MapPin className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                      <MapPin className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
                       <span>Cambia Campo di Gioco</span>
                     </button>
-                    <div className="my-1 border-t border-slate-100" />
+                    <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
                     <button
                       type="button"
                       onClick={e => {
@@ -387,9 +404,9 @@ export const MatchItem: React.FC<MatchItemProps> = ({
                         setShowQuickMenu(false);
                         handleDownloadPdf(e);
                       }}
-                      className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2 text-rose-700 font-medium cursor-pointer"
+                      className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 text-rose-700 dark:text-rose-400 font-medium cursor-pointer"
                     >
-                      <FileCheck2 className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                      <FileCheck2 className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
                       <span>Scarica Attestazione PDF</span>
                     </button>
                     <button
@@ -399,9 +416,9 @@ export const MatchItem: React.FC<MatchItemProps> = ({
                         setShowQuickMenu(false);
                         handleDownloadTxt(e);
                       }}
-                      className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2 text-slate-700 cursor-pointer"
+                      className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 text-slate-700 dark:text-slate-300 cursor-pointer"
                     >
-                      <Download className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                      <Download className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
                       <span>Salva File .TXT</span>
                     </button>
                   </div>
@@ -412,13 +429,13 @@ export const MatchItem: React.FC<MatchItemProps> = ({
         </div>
 
         {/* Center Match Grid (Container-Query Responsive via .match-card-grid) */}
-        <div className="py-3.5 match-card-grid">
+        <div className="py-3 match-card-grid">
           {/* Teams & Sent Telemetry */}
           <div className="space-y-1.5 min-w-0">
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
               <span
                 className={`font-display text-base sm:text-[17px] tracking-tight ${
-                  match.isHome ? 'font-bold text-slate-900' : 'font-semibold text-slate-700'
+                  match.isHome ? 'font-bold text-slate-900 dark:text-white' : 'font-semibold text-slate-700 dark:text-slate-300'
                 }`}
               >
                 {match.squadraCasa}
@@ -426,52 +443,52 @@ export const MatchItem: React.FC<MatchItemProps> = ({
               <span className="text-slate-400 font-normal text-xs">vs</span>
               <span
                 className={`font-display text-base sm:text-[17px] tracking-tight ${
-                  !match.isHome ? 'font-bold text-slate-900' : 'font-medium text-slate-600'
+                  !match.isHome ? 'font-bold text-slate-900 dark:text-white' : 'font-medium text-slate-600 dark:text-slate-400'
                 }`}
               >
                 {match.squadraOspite}
               </span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
               <span>{match.campionato}</span>
-              <span aria-hidden="true" className="text-slate-300">·</span>
+              <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
               <span>Girone {match.girone}</span>
-              <span aria-hidden="true" className="text-slate-300">·</span>
+              <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
               <span>{match.giornata}</span>
             </div>
 
             {/* Sent Date & Protocollo Strip */}
             <div className="pt-1">
               {match.status === 'inviata' ? (
-                <div className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1 bg-emerald-50/80 border border-emerald-200 rounded-lg px-2.5 py-1.5 text-xs">
+                <div className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1 bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 rounded-lg px-2.5 py-1.5 text-xs">
                   <div className="inline-flex items-center gap-1.5 tabular-nums">
-                    <CalendarCheck className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                    <span className="font-medium text-emerald-900">Inviata:</span>
-                    <span className="font-semibold text-emerald-800">
+                    <CalendarCheck className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
+                    <span className="font-medium text-emerald-900 dark:text-emerald-200">Inviata:</span>
+                    <span className="font-semibold text-emerald-800 dark:text-emerald-300">
                       {match.pecSentDate || 'Data registrata'}
                     </span>
                   </div>
 
-                  <span aria-hidden="true" className="text-emerald-300">·</span>
+                  <span aria-hidden="true" className="text-emerald-300 dark:text-emerald-700">·</span>
 
                   <div className="inline-flex items-center gap-1.5">
-                    <span className="font-medium text-emerald-900">Prot.</span>
-                    <code className="font-mono font-semibold text-emerald-950 bg-white px-1.5 py-0.5 rounded border border-emerald-200 text-[11px] tabular-nums">
+                    <span className="font-medium text-emerald-900 dark:text-emerald-200">Prot.</span>
+                    <code className="font-mono font-semibold text-emerald-950 dark:text-emerald-200 bg-white dark:bg-slate-950 px-1.5 py-0.5 rounded border border-emerald-200 dark:border-emerald-800 text-[11px] tabular-nums">
                       {match.protocollo || 'Non generato'}
                     </code>
                     {match.protocollo && (
                       <button
                         type="button"
                         onClick={e => handleCopy(match.protocollo!, 'protocollo', 'Protocollo', e)}
-                        className="text-emerald-700 hover:text-emerald-950 p-0.5 rounded cursor-pointer"
+                        className="text-emerald-700 dark:text-emerald-400 hover:text-emerald-950 dark:hover:text-emerald-200 p-0.5 rounded cursor-pointer"
                         title="Copia numero protocollo"
                         aria-label="Copia numero protocollo"
                       >
                         {copiedField === 'protocollo' ? (
-                          <Check className="w-3.5 h-3.5 text-emerald-700" />
+                          <Check className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
                         ) : (
-                          <Copy className="w-3.5 h-3.5 text-emerald-600" />
+                          <Copy className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                         )}
                       </button>
                     )}
@@ -484,9 +501,10 @@ export const MatchItem: React.FC<MatchItemProps> = ({
                         e.stopPropagation();
                         setCustomSentDate(match.pecSentDate || formatCurrentSendDate());
                         setCustomProtocollo(match.protocollo || generateProtocolloNumber());
+                        setInlineTouched(false);
                         setIsEditingSentDate(true);
                       }}
-                      className="text-[11px] font-semibold text-emerald-800 hover:text-emerald-950 underline underline-offset-2 inline-flex items-center gap-0.5 cursor-pointer"
+                      className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 hover:text-emerald-950 dark:hover:text-white underline underline-offset-2 inline-flex items-center gap-0.5 cursor-pointer"
                       title="Modifica data e protocollo"
                     >
                       <span>Modifica</span>
@@ -494,24 +512,33 @@ export const MatchItem: React.FC<MatchItemProps> = ({
                   ) : (
                     <form
                       onSubmit={handleSaveSentDate}
+                      noValidate
                       className="inline-flex flex-wrap items-center gap-1"
                       onClick={e => e.stopPropagation()}
                     >
                       <input
                         type="text"
+                        required
+                        minLength={6}
                         value={customSentDate}
                         onChange={e => setCustomSentDate(e.target.value)}
+                        onBlur={() => setInlineTouched(true)}
+                        aria-invalid={inlineTouched && !isInlineDateValid ? 'true' : undefined}
                         placeholder="GG/MM/AAAA alle OO:MM"
                         title="Data e ora invio"
-                        className="bg-white border border-emerald-300 text-slate-900 px-1.5 py-0.5 rounded text-[11px] font-mono"
+                        className="mwg-input bg-white dark:bg-slate-950 border border-emerald-300 dark:border-emerald-700 text-slate-900 dark:text-slate-100 px-1.5 py-0.5 rounded text-[11px] font-mono"
                       />
                       <input
                         type="text"
+                        required
+                        minLength={4}
                         value={customProtocollo}
                         onChange={e => setCustomProtocollo(e.target.value)}
+                        onBlur={() => setInlineTouched(true)}
+                        aria-invalid={inlineTouched && !isInlineProtValid ? 'true' : undefined}
                         placeholder="AAAAMMGGHHMMSS"
                         title="Numero protocollo"
-                        className="bg-white border border-emerald-300 text-slate-900 px-1.5 py-0.5 rounded text-[11px] font-mono w-32"
+                        className="mwg-input bg-white dark:bg-slate-950 border border-emerald-300 dark:border-emerald-700 text-slate-900 dark:text-slate-100 px-1.5 py-0.5 rounded text-[11px] font-mono w-32"
                       />
                       <button
                         type="submit"
@@ -522,7 +549,7 @@ export const MatchItem: React.FC<MatchItemProps> = ({
                       <button
                         type="button"
                         onClick={handleSetCurrentDateNow}
-                        className="bg-emerald-100 text-emerald-900 px-2 py-0.5 rounded text-[11px] font-semibold hover:bg-emerald-200 cursor-pointer"
+                        className="bg-emerald-100 dark:bg-emerald-900 text-emerald-900 dark:text-emerald-200 px-2 py-0.5 rounded text-[11px] font-semibold hover:bg-emerald-200 dark:hover:bg-emerald-800 cursor-pointer"
                       >
                         Ora
                       </button>
@@ -530,7 +557,7 @@ export const MatchItem: React.FC<MatchItemProps> = ({
                   )}
                 </div>
               ) : (
-                <div className="inline-flex items-center gap-1.5 text-xs text-slate-400">
+                <div className="inline-flex items-center gap-1.5 text-xs text-slate-400 dark:text-slate-500">
                   <Clock className="w-3.5 h-3.5 shrink-0" />
                   <span>Richiesta PEC non ancora inviata</span>
                 </div>
@@ -540,18 +567,18 @@ export const MatchItem: React.FC<MatchItemProps> = ({
 
           {/* Right: Date, Time & Venue */}
           <div className="match-card-schedule space-y-1.5 text-xs min-w-0">
-            <div className="flex flex-wrap items-center gap-3 text-slate-700 tabular-nums md:justify-end">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-slate-900">
+            <div className="flex flex-wrap items-center gap-3 text-slate-700 dark:text-slate-300 tabular-nums md:justify-end">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-slate-900 dark:text-slate-100">
                 <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                 <span>{match.data}</span>
               </span>
-              <span className="inline-flex items-center gap-1.5 font-semibold text-slate-900">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-slate-900 dark:text-slate-100">
                 <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                 <span>{match.ora}</span>
               </span>
             </div>
 
-            <div className="flex items-start gap-2 text-slate-600 min-w-0">
+            <div className="flex items-start gap-2 text-slate-600 dark:text-slate-400 min-w-0">
               <div className="flex items-start gap-1.5 min-w-0 flex-1">
                 <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
                 <span className="text-xs leading-snug single-line-truncate" title={match.facilityText}>
@@ -564,7 +591,7 @@ export const MatchItem: React.FC<MatchItemProps> = ({
                   e.stopPropagation();
                   onChangeFacility();
                 }}
-                className="text-[11px] font-semibold text-blue-700 hover:text-blue-900 hover:underline underline-offset-2 shrink-0 cursor-pointer"
+                className="text-[11px] font-semibold text-blue-700 dark:text-blue-400 hover:text-blue-900 dark:hover:text-blue-300 hover:underline underline-offset-2 shrink-0 cursor-pointer"
                 title="Variazione veloce del campo di gioco"
               >
                 Cambia
@@ -574,16 +601,16 @@ export const MatchItem: React.FC<MatchItemProps> = ({
         </div>
 
         {/* Footer: Contact Info & Streamlined Action Toolbar */}
-        <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2.5">
           {/* Unboxed Contact & President */}
-          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
             <span className="inline-flex items-center gap-1.5 tabular-nums">
               <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
               <span>
                 {club.contactName} ({club.contactPhone})
               </span>
             </span>
-            <span aria-hidden="true" className="text-slate-300">·</span>
+            <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
             {onChangeClub ? (
               <button
                 type="button"
@@ -591,14 +618,14 @@ export const MatchItem: React.FC<MatchItemProps> = ({
                   e.stopPropagation();
                   onChangeClub();
                 }}
-                className="inline-flex items-center gap-1 text-slate-600 hover:text-blue-700 hover:underline underline-offset-2 cursor-pointer"
+                className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300 hover:text-blue-700 dark:hover:text-blue-400 hover:underline underline-offset-2 cursor-pointer"
                 title="Clicca per variare società e presidente"
               >
                 <UserCheck className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                 <span>Pres. {club.president}</span>
               </button>
             ) : (
-              <span className="inline-flex items-center gap-1 text-slate-600">
+              <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300">
                 <UserCheck className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                 <span>Pres. {club.president}</span>
               </span>
@@ -610,9 +637,9 @@ export const MatchItem: React.FC<MatchItemProps> = ({
             <button
               type="button"
               onClick={onViewDetails}
-              className="inline-flex items-center gap-1.5 h-8 px-2.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-800 hover:bg-slate-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-8 px-2.5 text-xs font-semibold rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Eye className="w-3.5 h-3.5 text-slate-600" />
+              <Eye className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
               <span>Dettagli PEC</span>
             </button>
 
@@ -620,22 +647,22 @@ export const MatchItem: React.FC<MatchItemProps> = ({
               type="button"
               onClick={handleDownloadPdf}
               title={`Scarica attestazione ufficiale PDF con certificazione di invio alla PEC ${COMMISSARIATO_INFO.pec}`}
-              className="inline-flex items-center gap-1.5 h-8 px-2.5 text-xs font-semibold rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-8 px-2.5 text-xs font-semibold rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/60 border border-rose-200 dark:border-rose-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <FileCheck2 className="w-3.5 h-3.5 text-rose-600" />
+              <FileCheck2 className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
               <span>PDF Attestazione</span>
             </button>
 
             {/* Grouped Quick-Copy Segment */}
-            <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white divide-x divide-slate-200 overflow-hidden">
+            <div className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 divide-x divide-slate-200 dark:divide-slate-700 overflow-hidden">
               <button
                 type="button"
                 onClick={e => handleCopy(pec.oggetto, 'subject', 'Oggetto PEC', e)}
                 title="Copia Oggetto Mail (tutto maiuscolo)"
-                className="inline-flex items-center gap-1 h-8 px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1 h-8 px-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {copiedField === 'subject' ? (
-                  <Check className="w-3.5 h-3.5 text-emerald-600" />
+                  <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                 ) : (
                   <Copy className="w-3.5 h-3.5 text-slate-400" />
                 )}
@@ -646,10 +673,10 @@ export const MatchItem: React.FC<MatchItemProps> = ({
                 type="button"
                 onClick={e => handleCopy(pec.testoCompleto, 'body', 'Testo PEC', e)}
                 title="Copia Testo Completo PEC pronto per invio"
-                className="inline-flex items-center gap-1.5 h-8 px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 h-8 px-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {copiedField === 'body' ? (
-                  <Check className="w-3.5 h-3.5 text-emerald-600" />
+                  <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                 ) : (
                   <Copy className="w-3.5 h-3.5 text-slate-400" />
                 )}
@@ -661,7 +688,7 @@ export const MatchItem: React.FC<MatchItemProps> = ({
               type="button"
               onClick={handleDownloadTxt}
               title="Scarica file di testo con campi separati"
-              className="inline-flex items-center gap-1 h-8 px-2 text-xs font-medium rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1 h-8 px-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5 text-slate-400" />
               <span>.TXT</span>

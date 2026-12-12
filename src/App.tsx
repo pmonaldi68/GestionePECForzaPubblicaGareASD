@@ -21,7 +21,11 @@ import { ChangeClubModal } from './components/ChangeClubModal';
 import { GoogleDriveSyncModal } from './components/GoogleDriveSyncModal';
 import { User } from 'firebase/auth';
 import { initAuth } from './services/googleDriveService';
-import { Calendar, AlertTriangle, Home, EyeOff, CheckCircle2, Trash2, Building2, Printer, ChevronDown, ArrowUp, X } from 'lucide-react';
+import { Calendar, AlertTriangle, Home, EyeOff, CheckCircle2, Trash2, Building2, Printer, ChevronDown, ArrowUp } from 'lucide-react';
+import { ToastContainer, ToastItem, ToastTone } from './components/ToastContainer';
+import { MatchContextMenu, ContextMenuState } from './components/MatchContextMenu';
+import { MatchHoverCard, HoverCardState } from './components/MatchHoverCard';
+import { useThemeAndDensity } from './utils/themeAndDensity';
 import { downloadAllDraftsAsZip, resolveMatchCategory, resolveFacilityText } from './utils/pecGenerator';
 import { downloadAllPdfsAsZip, downloadConcatenatedPecPdf } from './utils/pdfGenerator';
 import { fetchGoogleSheetCsv, parseRawText, DEFAULT_COLUMN_MAPPING, isRiposoMatch } from './utils/sheetParser';
@@ -149,18 +153,103 @@ export default function App() {
   const [isDriveSyncModalOpen, setIsDriveSyncModalOpen] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
 
-  // Non-intrusive Toast Notification State (GoogleChrome/modern-web-guidance)
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const toastTimerRef = useRef<number | null>(null);
+  // Theme (System / Light / Dark) & Reactive UI Density (Comfortable / Compact)
+  const { theme, setTheme, density, setDensity } = useThemeAndDensity();
 
-  const showToast = useCallback((message: string) => {
-    setToastMessage(message);
-    if (toastTimerRef.current) {
-      window.clearTimeout(toastTimerRef.current);
+  // Stackable Persistent Toast Queue (popover="manual" with pause on hover/focus)
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const toastTimersRef = useRef<Map<string, number>>(new Map());
+
+  const dismissToast = useCallback((id: string) => {
+    const existing = toastTimersRef.current.get(id);
+    if (existing) {
+      window.clearTimeout(existing);
+      toastTimersRef.current.delete(id);
     }
-    toastTimerRef.current = window.setTimeout(() => {
-      setToastMessage(null);
-    }, 3200);
+    setToasts(prev => prev.filter(t => t.id !== id));
+  }, []);
+
+  const scheduleToastDismiss = useCallback(
+    (id: string) => {
+      const existing = toastTimersRef.current.get(id);
+      if (existing) window.clearTimeout(existing);
+      const timer = window.setTimeout(() => {
+        toastTimersRef.current.delete(id);
+        setToasts(prev => prev.filter(t => t.id !== id));
+      }, 3600);
+      toastTimersRef.current.set(id, timer);
+    },
+    []
+  );
+
+  const showToast = useCallback(
+    (message: string, tone: ToastTone = 'success') => {
+      const id = `toast_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      setToasts(prev => [...prev.slice(-3), { id, message, tone, paused: false }]);
+      scheduleToastDismiss(id);
+    },
+    [scheduleToastDismiss]
+  );
+
+  const handleToastPauseChange = useCallback(
+    (id: string, paused: boolean) => {
+      if (paused) {
+        const existing = toastTimersRef.current.get(id);
+        if (existing) {
+          window.clearTimeout(existing);
+          toastTimersRef.current.delete(id);
+        }
+      } else {
+        scheduleToastDismiss(id);
+      }
+      setToasts(prev => prev.map(t => (t.id === id ? { ...t, paused } : t)));
+    },
+    [scheduleToastDismiss]
+  );
+
+  // Right-click Context Menu & Interactive HoverCard State
+  const [contextMenuState, setContextMenuState] = useState<ContextMenuState | null>(null);
+  const [hoverCardState, setHoverCardState] = useState<HoverCardState | null>(null);
+  const hoverOpenTimerRef = useRef<number | null>(null);
+  const hoverCloseTimerRef = useRef<number | null>(null);
+
+  const handleOpenContextMenu = useCallback((match: Match, e: React.MouseEvent) => {
+    setHoverCardState(null);
+    setContextMenuState({
+      match,
+      x: e.clientX,
+      y: e.clientY,
+    });
+  }, []);
+
+  const handleHoverMatch = useCallback((match: Match, rect: DOMRect) => {
+    if (hoverCloseTimerRef.current) {
+      window.clearTimeout(hoverCloseTimerRef.current);
+      hoverCloseTimerRef.current = null;
+    }
+    if (hoverOpenTimerRef.current) {
+      window.clearTimeout(hoverOpenTimerRef.current);
+    }
+    hoverOpenTimerRef.current = window.setTimeout(() => {
+      setHoverCardState({ match, rect });
+    }, 220);
+  }, []);
+
+  const handleLeaveHoverMatch = useCallback(() => {
+    if (hoverOpenTimerRef.current) {
+      window.clearTimeout(hoverOpenTimerRef.current);
+      hoverOpenTimerRef.current = null;
+    }
+    hoverCloseTimerRef.current = window.setTimeout(() => {
+      setHoverCardState(null);
+    }, 170);
+  }, []);
+
+  const handleMouseEnterHoverCard = useCallback(() => {
+    if (hoverCloseTimerRef.current) {
+      window.clearTimeout(hoverCloseTimerRef.current);
+      hoverCloseTimerRef.current = null;
+    }
   }, []);
 
   // View Transitions helper for smooth SPA view/filter changes
@@ -188,49 +277,16 @@ export default function App() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  // Global Escape key dismissal for open modals
+  // Dismiss lightweight popover states (hovercard/context menu) on Escape (Modals use native <dialog> top-layer Escape)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      if (facilityModalMatch) {
-        setFacilityModalMatch(null);
-      } else if (changeStatusTargetMatches) {
-        setChangeStatusTargetMatches(null);
-      } else if (changeClubTargetMatches) {
-        setChangeClubTargetMatches(null);
-      } else if (isDeleteConfirmOpen) {
-        setIsDeleteConfirmOpen(false);
-      } else if (activePreviewMatch) {
-        setActivePreviewMatch(null);
-      } else if (isImportModalOpen) {
-        setIsImportModalOpen(false);
-      } else if (isBatchExportOpen) {
-        setIsBatchExportOpen(false);
-      } else if (isExportExcelOpen) {
-        setIsExportExcelOpen(false);
-      } else if (isBackupRestoreOpen) {
-        setIsBackupRestoreOpen(false);
-      } else if (isSettingsOpen) {
-        setIsSettingsOpen(false);
-      } else if (isDriveSyncModalOpen) {
-        setIsDriveSyncModalOpen(false);
-      }
+      if (contextMenuState) setContextMenuState(null);
+      if (hoverCardState) setHoverCardState(null);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [
-    facilityModalMatch,
-    changeStatusTargetMatches,
-    changeClubTargetMatches,
-    isDeleteConfirmOpen,
-    activePreviewMatch,
-    isImportModalOpen,
-    isBatchExportOpen,
-    isExportExcelOpen,
-    isBackupRestoreOpen,
-    isSettingsOpen,
-    isDriveSyncModalOpen,
-  ]);
+  }, [contextMenuState, hoverCardState]);
 
   // Initialize Firebase Auth listener for Google Drive Sync
   useEffect(() => {
@@ -808,7 +864,12 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans flex flex-col">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans flex flex-col transition-colors duration-200">
+      {/* Live region announcing Sheet sync status for assistive tech */}
+      <div role="status" aria-live="polite" className="sr-only">
+        {isSyncing ? 'Sincronizzazione gare dal foglio Google in corso...' : ''}
+      </div>
+
       {/* Header */}
       <Header
         matches={matches}
@@ -832,6 +893,23 @@ export default function App() {
         onlyHomeMatches={onlyHomeMatches}
         onToggleOnlyHome={val => runViewTransition(() => setOnlyHomeMatches(val))}
         onQuickStatusFilter={status => runViewTransition(() => setStatusFilter(status))}
+        theme={theme}
+        onThemeChange={next => {
+          setTheme(next);
+          showToast(
+            next === 'dark'
+              ? 'Tema Scuro attivato'
+              : next === 'light'
+              ? 'Tema Chiaro attivato'
+              : 'Tema sincronizzato con le preferenze di sistema',
+            'info'
+          );
+        }}
+        density={density}
+        onDensityChange={next => {
+          setDensity(next);
+          showToast(next === 'compact' ? 'Densità Compatta attivata' : 'Densità Comfort attivata', 'info');
+        }}
       />
 
       {/* Persistent Google Sheet Sync Bar */}
@@ -865,6 +943,8 @@ export default function App() {
         isAllSelected={isAllFilteredSelected}
         viewMode={viewMode}
         onToggleViewMode={mode => runViewTransition(() => setViewMode(mode))}
+        density={density}
+        onDensityChange={next => setDensity(next)}
         dateRange={dateRange}
         onDateRangeChange={setDateRange}
         onOpenExportExcel={() => setIsExportExcelOpen(true)}
@@ -874,19 +954,22 @@ export default function App() {
         onExportSelectedMergedPdf={handleExportSelectedMergedPdf}
       />
 
-      {/* Main Content Area */}
-      <main className={`flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 ${selectedMatchIds.length > 0 ? 'pb-24' : ''}`}>
+      {/* Main Content Area with Reactive Density Scope */}
+      <main
+        data-density={density}
+        className={`workspace-density-scope flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 ${selectedMatchIds.length > 0 ? 'pb-24' : ''}`}
+      >
         {/* Urgent Upcoming Matches Alert Banner (Within next 3 days) */}
         {urgentUnsentMatches.length > 0 && statusFilter !== 'inviata' && (
-          <div className="mb-3 bg-rose-50/90 border border-rose-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs text-rose-950">
+          <div className="mb-3 bg-rose-50/90 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-900/60 hc-border rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs text-rose-950 dark:text-rose-200">
             <div className="flex items-center gap-2.5 min-w-0">
-              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+              <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
               <div className="min-w-0">
-                <strong className="font-semibold text-rose-950">
+                <strong className="font-semibold text-rose-950 dark:text-white">
                   Priorità invio PEC: {urgentUnsentMatches.length}{' '}
                   {urgentUnsentMatches.length === 1 ? 'gara casalinga' : 'gare casalinghe'} entro 3 giorni
                 </strong>
-                <span className="text-rose-800 ml-1.5 hidden sm:inline">
+                <span className="text-rose-800 dark:text-rose-300 ml-1.5 hidden sm:inline">
                   · Art. 62 N.O.I.F. (richiesta tempestiva Forza Pubblica)
                 </span>
               </div>
@@ -903,23 +986,23 @@ export default function App() {
 
         {/* Unified Compact Operational Context Strip */}
         {(onlyHomeMatches || (statusFilter === 'da_inviare' && totalSentCount > 0)) && (
-          <div className="mb-4 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-600">
+          <div className="mb-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hc-border px-4 py-2.5 text-xs text-slate-600 dark:text-slate-300">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 {statusFilter === 'da_inviare' && totalSentCount > 0 && (
-                  <span className="inline-flex items-center gap-1.5 text-slate-700">
-                    <EyeOff className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <span className="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-200">
+                    <EyeOff className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                     <span>
                       Visualizzazione operativa: <strong>Da Inviare</strong> ({totalSentCount} inviate nascoste)
                     </span>
                   </span>
                 )}
                 {statusFilter === 'da_inviare' && totalSentCount > 0 && onlyHomeMatches && (
-                  <span aria-hidden="true" className="text-slate-300">·</span>
+                  <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
                 )}
                 {onlyHomeMatches && (
-                  <span className="inline-flex items-center gap-1.5 text-slate-700">
-                    <Home className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                  <span className="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-200">
+                    <Home className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
                     <span>
                       Filtro <strong>Solo Gare in Casa</strong> attivo
                     </span>
@@ -932,7 +1015,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => runViewTransition(() => setStatusFilter('inviata'))}
-                    className="font-semibold text-emerald-700 hover:text-emerald-900 hover:underline underline-offset-2 cursor-pointer"
+                    className="font-semibold text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 dark:hover:text-emerald-300 hover:underline underline-offset-2 cursor-pointer"
                   >
                     Mostra inviate ({totalSentCount})
                   </button>
@@ -941,18 +1024,18 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => runViewTransition(() => setOnlyHomeMatches(false))}
-                    className="font-semibold text-amber-800 hover:text-amber-950 hover:underline underline-offset-2 cursor-pointer"
+                    className="font-semibold text-amber-800 dark:text-amber-400 hover:text-amber-950 dark:hover:text-amber-300 hover:underline underline-offset-2 cursor-pointer"
                   >
                     Includi trasferte
                   </button>
                 )}
                 {onlyHomeMatches && (
                   <details className="mwg-details relative inline-block">
-                    <summary className="inline-flex items-center gap-1 text-slate-500 hover:text-slate-800 font-medium cursor-pointer select-none">
+                    <summary className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 font-medium cursor-pointer select-none">
                       <span>Nota Art. 62 N.O.I.F.</span>
                       <ChevronDown className="w-3 h-3 details-chevron transition-transform duration-150" />
                     </summary>
-                    <div className="mt-2 pt-2 border-t border-slate-100 text-[11px] text-slate-600 max-w-xl leading-relaxed">
+                    <div className="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-300 max-w-xl leading-relaxed">
                       In osservanza dell'Art. 62 commi 4–5 N.O.I.F., la società ospitante deve richiedere l'intervento della Forza Pubblica esclusivamente per le proprie gare casalinghe.
                     </div>
                   </details>
@@ -962,13 +1045,69 @@ export default function App() {
           </div>
         )}
 
-        {/* Content: Calendar vs Table vs Card List (with View Transitions API container) */}
+        {/* Content: Skeleton Loading vs Calendar vs Table vs Card List (with View Transitions API) */}
         <div className="workspace-transition-region">
-          {viewMode === 'calendar' ? (
+          {isSyncing ? (
+            <div
+              aria-busy="true"
+              inert
+              className="mwg-skeleton-surface space-y-3"
+            >
+              {viewMode === 'table' ? (
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-3">
+                  <div className="mwg-skeleton-bar h-8 w-full" />
+                  {[0, 1, 2, 3, 4].map(i => (
+                    <div key={i} className="grid grid-cols-12 gap-3 items-center py-2">
+                      <div className="mwg-skeleton-bar col-span-2 h-5" />
+                      <div className="mwg-skeleton-bar col-span-3 h-5" />
+                      <div className="mwg-skeleton-bar col-span-3 h-5" />
+                      <div className="mwg-skeleton-bar col-span-2 h-5" />
+                      <div className="mwg-skeleton-bar col-span-2 h-7" />
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                [0, 1, 2, 3].map(i => (
+                  <div
+                    key={i}
+                    className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 space-y-3.5"
+                  >
+                    <div className="flex items-center justify-between gap-4 pb-3 border-b border-slate-100 dark:border-slate-800">
+                      <div className="mwg-skeleton-bar h-4 w-56" />
+                      <div className="flex gap-2">
+                        <div className="mwg-skeleton-bar h-6 w-20" />
+                        <div className="mwg-skeleton-bar h-6 w-24" />
+                      </div>
+                    </div>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div className="space-y-2 flex-1">
+                        <div className="mwg-skeleton-bar h-5 w-72 max-w-full" />
+                        <div className="mwg-skeleton-bar h-3.5 w-48" />
+                      </div>
+                      <div className="space-y-2 sm:w-52">
+                        <div className="mwg-skeleton-bar h-4 w-36 sm:ml-auto" />
+                        <div className="mwg-skeleton-bar h-3.5 w-48 sm:ml-auto" />
+                      </div>
+                    </div>
+                    <div className="pt-2 flex items-center justify-between gap-3">
+                      <div className="mwg-skeleton-bar h-4 w-44" />
+                      <div className="flex gap-2">
+                        <div className="mwg-skeleton-bar h-8 w-24" />
+                        <div className="mwg-skeleton-bar h-8 w-28" />
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          ) : viewMode === 'calendar' ? (
             <CalendarView
               matches={filteredMatches}
               onSelectMatch={match => setActivePreviewMatch(match)}
               selectedClub={selectedClub}
+              onHoverMatch={handleHoverMatch}
+              onLeaveHoverMatch={handleLeaveHoverMatch}
+              onContextMenu={handleOpenContextMenu}
             />
           ) : viewMode === 'table' && filteredMatches.length > 0 ? (
             <MatchTableView
@@ -986,10 +1125,13 @@ export default function App() {
               onUpdateProtocollo={handleUpdateProtocollo}
               onChangeStatus={match => setChangeStatusTargetMatches([match])}
               onChangeClub={match => setChangeClubTargetMatches([match])}
-              onNotify={showToast}
+              onNotify={msg => showToast(msg)}
+              onContextMenu={handleOpenContextMenu}
+              onHoverMatch={handleHoverMatch}
+              onLeaveHoverMatch={handleLeaveHoverMatch}
             />
           ) : filteredMatches.length > 0 ? (
-            <div className="space-y-3">
+            <div className="density-list-stack">
               {filteredMatches.map((match, idx) => (
                 <MatchItem
                   key={`${match.id}_${idx}`}
@@ -1012,18 +1154,19 @@ export default function App() {
                   onUpdateProtocollo={newProt => handleUpdateProtocollo(match.id, newProt)}
                   onChangeStatus={() => setChangeStatusTargetMatches([match])}
                   onChangeClub={() => setChangeClubTargetMatches([match])}
-                  onNotify={showToast}
+                  onNotify={msg => showToast(msg)}
+                  onContextMenu={handleOpenContextMenu}
                 />
               ))}
             </div>
           ) : (
             /* Empty State */
-            <div className="bg-white rounded-xl border border-slate-200 p-10 text-center max-w-lg mx-auto my-8">
-              <Calendar className="w-10 h-10 text-slate-300 mx-auto mb-3" />
-              <h3 className="font-display text-base font-bold text-slate-900">
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 hc-border p-10 text-center max-w-lg mx-auto my-8">
+              <Calendar className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto mb-3" />
+              <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
                 Nessuna gara corrispondente ai filtri
               </h3>
-              <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
                 {statusFilter === 'da_inviare' && totalSentCount > 0
                   ? `Tutte le gare casalinghe risultano già inviate (${totalSentCount} inviate nascoste). Passa alla scheda "Inviate" o "Tutte" per visualizzarle e scaricare le attestazioni PDF.`
                   : onlyHomeMatches
@@ -1052,14 +1195,14 @@ export default function App() {
                       setDateRange({ preset: 'ALL' });
                     });
                   }}
-                  className="h-9 px-4 text-xs font-semibold rounded-lg bg-slate-900 text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                  className="h-9 px-4 text-xs font-semibold rounded-lg bg-slate-900 dark:bg-blue-600 text-white hover:bg-slate-800 dark:hover:bg-blue-500 transition-colors cursor-pointer"
                 >
                   Reimposta Filtri
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsImportModalOpen(true)}
-                  className="h-9 px-4 text-xs font-semibold rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                  className="h-9 px-4 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
                 >
                   Importa Foglio
                 </button>
@@ -1074,7 +1217,7 @@ export default function App() {
         <div
           role="region"
           aria-label="Azioni rapide sulle gare selezionate"
-          className="bulk-dock-enter fixed bottom-4 left-1/2 -translate-x-1/2 z-30 max-w-[95vw] w-fit bg-slate-900/95 backdrop-blur-md border border-slate-700/80 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-center gap-2.5 text-xs text-white shadow-2xl"
+          className="bulk-dock-enter fixed bottom-4 left-1/2 -translate-x-1/2 z-30 max-w-[95vw] w-fit bg-slate-900/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-700/80 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-center gap-2.5 text-xs text-white shadow-2xl"
         >
           <span className="font-display font-bold text-white tabular-nums pr-1 border-r border-slate-700 whitespace-nowrap">
             {selectedMatchIds.length}{' '}
@@ -1149,7 +1292,7 @@ export default function App() {
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
           aria-label="Torna in cima"
           title="Torna in cima"
-          className={`fixed right-5 z-20 w-10 h-10 rounded-full bg-white border border-slate-200 shadow-lg text-slate-700 hover:text-slate-900 hover:bg-slate-50 flex items-center justify-center transition-all cursor-pointer ${
+          className={`fixed right-5 z-20 w-10 h-10 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-lg text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-center transition-all cursor-pointer ${
             selectedMatchIds.length > 0 ? 'bottom-20' : 'bottom-5'
           }`}
         >
@@ -1157,25 +1300,39 @@ export default function App() {
         </button>
       )}
 
-      {/* Non-intrusive Toast Notification (Top-Right to avoid collisions with Bulk Dock) */}
-      {toastMessage && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="toast-enter fixed top-20 right-5 z-50 max-w-sm bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-lg border border-slate-800 flex items-center gap-2.5 text-xs font-medium"
-        >
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-          <span className="flex-1">{toastMessage}</span>
-          <button
-            type="button"
-            onClick={() => setToastMessage(null)}
-            aria-label="Chiudi notifica"
-            className="text-slate-400 hover:text-white cursor-pointer"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
+      {/* Right-Click Context Menu (Top-Layer popover="auto") */}
+      <MatchContextMenu
+        state={contextMenuState}
+        onClose={() => setContextMenuState(null)}
+        useDynamicAsdName={useDynamicAsdName}
+        onViewDetails={match => setActivePreviewMatch(match)}
+        onToggleStatus={handleToggleStatus}
+        onToggleIsHome={handleToggleIsHome}
+        onChangeFacility={match => setFacilityModalMatch(match)}
+        onChangeStatus={match => setChangeStatusTargetMatches([match])}
+        onChangeClub={match => setChangeClubTargetMatches([match])}
+        onUpdateSentDate={handleUpdateSentDate}
+        onUpdateProtocollo={handleUpdateProtocollo}
+        onNotify={msg => showToast(msg)}
+      />
+
+      {/* Rich HoverCard Preview on Calendar & Table (Top-Layer popover="hint") */}
+      <MatchHoverCard
+        state={hoverCardState}
+        onMouseEnterCard={handleMouseEnterHoverCard}
+        onMouseLeaveCard={handleLeaveHoverMatch}
+        onOpenDetails={match => {
+          setHoverCardState(null);
+          setActivePreviewMatch(match);
+        }}
+      />
+
+      {/* Stackable Persistent Toast Queue (Top-Layer popover="manual") */}
+      <ToastContainer
+        toasts={toasts}
+        onDismiss={dismissToast}
+        onPauseChange={handleToastPauseChange}
+      />
 
       {/* Modals */}
       <PecPreviewModal
@@ -1225,6 +1382,10 @@ export default function App() {
         onClose={() => setIsSettingsOpen(false)}
         useDynamicAsdName={useDynamicAsdName}
         onToggleDynamicAsdName={setUseDynamicAsdName}
+        theme={theme}
+        onThemeChange={setTheme}
+        density={density}
+        onDensityChange={setDensity}
       />
 
       <ExportExcelModal

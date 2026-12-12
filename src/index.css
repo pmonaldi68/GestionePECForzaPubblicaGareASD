@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-sans: "DM Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
@@ -7,34 +8,89 @@
 }
 
 /* ==========================================================================
-   GoogleChrome/modern-web-guidance Baseline Platform Defaults
+   Registered Custom Properties (@property) for Progress Ring & Motion
+   ========================================================================== */
+@property --value {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+/* ==========================================================================
+   GoogleChrome/modern-web-guidance Platform Defaults, Color Scheme & Tokens
    ========================================================================== */
 :root {
-  color-scheme: light;
+  color-scheme: light dark;
   accent-color: #2563eb;
   interpolate-size: allow-keywords;
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --scrollbar-thumb: #cbd5e1;
+  --scrollbar-track: transparent;
+  --ui-density: comfortable;
+  --density-card-pad: 1.125rem;
+  --density-card-gap: 0.75rem;
+  --density-row-py: 0.625rem;
+}
+
+html.light {
+  color-scheme: light;
+}
+
+html.dark {
+  color-scheme: dark;
+  accent-color: #3b82f6;
+  --scrollbar-thumb: #334155;
+  --scrollbar-track: transparent;
 }
 
 html {
   font-family: var(--font-sans);
   scrollbar-gutter: stable;
-  scrollbar-color: #cbd5e1 transparent;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
   background-color: #f8fafc;
   color: #0f172a;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Prevent background page scrolling whenever an accessible modal dialog is open
-   (GoogleChrome/modern-web-guidance: prevent-page-scroll-under-modal-dialog) */
-html:has([aria-modal="true"]) {
+html.dark {
+  background-color: #090d16;
+  color: #f8fafc;
+}
+
+/* Adapt scrollbars & surfaces to high-contrast preferences (adapt-scrollbar-to-contrast-preferences) */
+@media (prefers-contrast: more) {
+  :root,
+  html.light {
+    --scrollbar-thumb: #000000;
+    --scrollbar-track: #ffffff;
+  }
+
+  html.dark {
+    --scrollbar-thumb: #ffffff;
+    --scrollbar-track: #000000;
+  }
+
+  .hc-border {
+    border-color: CanvasText !important;
+  }
+}
+
+/* Prevent background page scrolling whenever a native modal dialog or aria-modal is open
+   (prevent-page-scroll-under-modal-dialog + dialog) */
+html:has(dialog[open]:modal, [aria-modal="true"]) {
   overflow: hidden;
 }
 
 ::selection {
   background-color: #dbeafe;
   color: #1e3a8a;
+}
+
+html.dark ::selection {
+  background-color: #1d4ed8;
+  color: #eff6ff;
 }
 
 h1, h2, h3, h4 {
@@ -60,6 +116,10 @@ p {
   outline-offset: 2px;
 }
 
+html.dark :where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline-color: #60a5fa;
+}
+
 /* Single-line overflow safeguard (single-line-overflow) */
 .single-line-truncate {
   white-space: nowrap;
@@ -67,11 +127,253 @@ p {
   text-overflow: ellipsis;
 }
 
-/* Auto-sizing modern textarea (field-sizing: content with graceful fallback) */
+/* Auto-sizing modern textarea (form-fields-automatically-fit-contents) */
 .field-auto-size {
   field-sizing: content;
   min-block-size: 5rem;
   max-block-size: 18rem;
+}
+
+/* ==========================================================================
+   Validate Input After Interaction (:user-invalid / :user-valid)
+   ========================================================================== */
+.mwg-input:user-invalid,
+.mwg-input[aria-invalid="true"] {
+  border-color: #e11d48 !important;
+  background-color: color-mix(in oklab, #e11d48 5%, transparent);
+}
+
+.mwg-input:user-invalid:focus-visible,
+.mwg-input[aria-invalid="true"]:focus-visible {
+  outline-color: #e11d48;
+}
+
+/* ==========================================================================
+   Design Token Reactivity: Compact vs Comfortable Density
+   (design-token-reactivity via @container style() + attribute fallback)
+   ========================================================================== */
+.workspace-density-scope[data-density="compact"] {
+  --ui-density: compact;
+  --density-card-pad: 0.75rem;
+  --density-card-gap: 0.45rem;
+  --density-row-py: 0.4rem;
+}
+
+.workspace-density-scope[data-density="comfortable"] {
+  --ui-density: comfortable;
+  --density-card-pad: 1.125rem;
+  --density-card-gap: 0.75rem;
+  --density-row-py: 0.625rem;
+}
+
+.density-card-body {
+  padding: var(--density-card-pad);
+}
+
+.density-list-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--density-card-gap);
+}
+
+.density-table-cell {
+  padding-block: var(--density-row-py);
+}
+
+@container style(--ui-density: compact) {
+  .density-card-body {
+    padding: 0.75rem 1rem;
+  }
+
+  .density-list-stack {
+    gap: 0.5rem;
+  }
+
+  .density-table-cell {
+    padding-block: 0.4rem;
+  }
+}
+
+/* ==========================================================================
+   Native Switch Control Styling (switch)
+   ========================================================================== */
+input[type="checkbox"].mwg-switch {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  inline-size: 2.25rem;
+  block-size: 1.25rem;
+  border-radius: 9999px;
+  background-color: #cbd5e1;
+  border: 1px solid #94a3b8;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 160ms var(--ease-out-expo), border-color 160ms var(--ease-out-expo);
+}
+
+html.dark input[type="checkbox"].mwg-switch {
+  background-color: #334155;
+  border-color: #475569;
+}
+
+input[type="checkbox"].mwg-switch::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 0.125rem;
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+  border-radius: 9999px;
+  background-color: #ffffff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.25);
+  transform: translate(0, -50%);
+  transition: transform 160ms var(--ease-out-expo);
+}
+
+input[type="checkbox"].mwg-switch:checked {
+  background-color: #2563eb;
+  border-color: #1d4ed8;
+}
+
+input[type="checkbox"].mwg-switch[data-tone="amber"]:checked {
+  background-color: #d97706;
+  border-color: #b45309;
+}
+
+input[type="checkbox"].mwg-switch:checked::before {
+  transform: translate(0.95rem, -50%);
+}
+
+@media (forced-colors: active) {
+  input[type="checkbox"].mwg-switch {
+    appearance: auto;
+  }
+  input[type="checkbox"].mwg-switch::before {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   Progress Ring Component (progress-ring)
+   ========================================================================== */
+.progress-ring-wrapper {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  flex-shrink: 0;
+}
+
+progress.mwg-progress-ring {
+  appearance: none;
+  -webkit-appearance: none;
+  inline-size: 100%;
+  block-size: 100%;
+  border-radius: 50%;
+  border: 0;
+  --thickness: 4px;
+  --track-color: #e2e8f0;
+  --fill-color: #2563eb;
+  background: conic-gradient(
+    var(--fill-color) calc(var(--value) * 1%),
+    var(--track-color) calc(var(--value) * 1%)
+  );
+  mask-image: radial-gradient(
+    transparent calc(50% - var(--thickness)),
+    black calc(50% - var(--thickness) + 0.75px)
+  );
+  -webkit-mask-image: radial-gradient(
+    transparent calc(50% - var(--thickness)),
+    black calc(50% - var(--thickness) + 0.75px)
+  );
+  transition: --value 0s ease-in-out;
+}
+
+html.dark progress.mwg-progress-ring {
+  --track-color: #334155;
+  --fill-color: #3b82f6;
+}
+
+progress.mwg-progress-ring[data-complete="true"] {
+  --fill-color: #10b981;
+}
+
+progress.mwg-progress-ring::-webkit-progress-bar,
+progress.mwg-progress-ring::-webkit-progress-value {
+  background: transparent;
+}
+
+progress.mwg-progress-ring::-moz-progress-bar {
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  progress.mwg-progress-ring {
+    transition-duration: 420ms;
+  }
+}
+
+@media (forced-colors: active) {
+  progress.mwg-progress-ring {
+    forced-color-adjust: none;
+    --fill-color: CanvasText;
+    --track-color: Canvas;
+  }
+}
+
+.progress-ring-label {
+  position: absolute;
+  font-size: 0.65rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   Skeleton Loading Pattern (skeleton + color-mix in oklab)
+   ========================================================================== */
+.mwg-skeleton-surface[aria-busy="true"] {
+  --skeleton-tone: color-mix(in oklab, #ffffff 86%, #0f172a);
+  --skeleton-highlight: color-mix(in oklab, #ffffff 95%, #0f172a);
+}
+
+html.dark .mwg-skeleton-surface[aria-busy="true"] {
+  --skeleton-tone: color-mix(in oklab, #111827 84%, #f8fafc);
+  --skeleton-highlight: color-mix(in oklab, #111827 72%, #f8fafc);
+}
+
+.mwg-skeleton-bar {
+  border-radius: 0.375rem;
+  background: linear-gradient(
+    90deg,
+    var(--skeleton-tone) 25%,
+    var(--skeleton-highlight) 50%,
+    var(--skeleton-tone) 75%
+  );
+  background-size: 200% 100%;
+  animation: mwg-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes mwg-skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .mwg-skeleton-surface[aria-busy="true"] {
+    --skeleton-tone: GrayText;
+    --skeleton-highlight: GrayText;
+  }
+  .mwg-skeleton-bar {
+    forced-color-adjust: none;
+    animation: none;
+  }
 }
 
 /* ==========================================================================
@@ -105,12 +407,11 @@ p {
 .table-scroll-region {
   overflow-x: auto;
   overscroll-behavior-x: contain;
-  scrollbar-color: #cbd5e1 transparent;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 
 /* ==========================================================================
-   Top-Layer Native Popover Animations (@starting-style + allow-discrete)
-   Per GoogleChrome/modern-web-guidance: animate-to-from-top-layer
+   Top-Layer Native Popover & Dialog Animations (@starting-style + allow-discrete)
    ========================================================================== */
 [popover].mwg-popover {
   margin: 0;
@@ -136,7 +437,94 @@ p {
   }
 }
 
-/* Modal Backdrop & Panel Entry Animations (@starting-style) + Scroll Containment */
+/* Hovercard top-layer hint popover */
+[popover].mwg-hovercard {
+  margin: 0;
+  inset: auto;
+  opacity: 0;
+  transform: translateY(4px) scale(0.985);
+  transition:
+    opacity 140ms var(--ease-out-expo),
+    transform 140ms var(--ease-out-expo),
+    display 140ms allow-discrete,
+    overlay 140ms allow-discrete;
+}
+
+[popover].mwg-hovercard:is(:popover-open, .\:popover-open) {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+@starting-style {
+  [popover].mwg-hovercard:is(:popover-open, .\:popover-open) {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+}
+
+/* Stackable persistent toast top-layer container */
+[popover].mwg-toast-stack {
+  margin: 0;
+  inset: auto;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* Native HTML <dialog>.showModal() styling & backdrop animations */
+dialog.mwg-dialog {
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  max-width: calc(100vw - 2rem);
+  max-height: calc(100dvh - 2rem);
+  overflow: visible;
+  opacity: 0;
+  transform: translateY(8px) scale(0.985);
+  transition:
+    opacity 190ms var(--ease-out-expo),
+    transform 190ms var(--ease-out-expo),
+    display 190ms allow-discrete,
+    overlay 190ms allow-discrete;
+}
+
+dialog.mwg-dialog[open] {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+@starting-style {
+  dialog.mwg-dialog[open] {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+}
+
+dialog.mwg-dialog::backdrop {
+  background-color: rgba(15, 23, 42, 0.58);
+  backdrop-filter: blur(4px);
+  opacity: 0;
+  overscroll-behavior: contain;
+  transition:
+    opacity 180ms var(--ease-out-expo),
+    display 180ms allow-discrete,
+    overlay 180ms allow-discrete;
+}
+
+dialog.mwg-dialog[open]::backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  dialog.mwg-dialog[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+/* Legacy backdrop/panel fallback animations */
 .modal-backdrop {
   opacity: 1;
   overscroll-behavior: contain;
@@ -183,7 +571,7 @@ p {
 /* Toast Notification Entry Animation */
 .toast-enter {
   opacity: 1;
-  transform: translateY(0);
+  transform: translateY(0) scale(1);
   transition:
     opacity 180ms var(--ease-out-expo),
     transform 180ms var(--ease-out-expo);
@@ -192,7 +580,7 @@ p {
 @starting-style {
   .toast-enter {
     opacity: 0;
-    transform: translateY(-8px);
+    transform: translateY(-8px) scale(0.98);
   }
 }
 

@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Search,
-  Home,
   CheckSquare,
   Square,
   X,
@@ -13,9 +12,12 @@ import {
   CheckCircle2,
   AlertCircle,
   FileSpreadsheet,
+  Rows3,
+  LayoutList,
 } from 'lucide-react';
 import { ClubId, DateRangeFilter, DateRangePreset } from '../types';
 import { CLUBS } from '../config/clubsData';
+import { DensityMode } from '../utils/themeAndDensity';
 
 export type WorkspaceViewMode = 'list' | 'table' | 'calendar';
 
@@ -38,6 +40,8 @@ interface FiltersBarProps {
   isAllSelected: boolean;
   viewMode: WorkspaceViewMode;
   onToggleViewMode: (mode: WorkspaceViewMode) => void;
+  density: DensityMode;
+  onDensityChange: (next: DensityMode) => void;
   dateRange: DateRangeFilter;
   onDateRangeChange: (val: DateRangeFilter) => void;
   onOpenExportExcel?: () => void;
@@ -66,6 +70,8 @@ export const FiltersBar: React.FC<FiltersBarProps> = ({
   isAllSelected,
   viewMode,
   onToggleViewMode,
+  density,
+  onDensityChange,
   dateRange,
   onDateRangeChange,
   onOpenExportExcel,
@@ -112,9 +118,9 @@ export const FiltersBar: React.FC<FiltersBarProps> = ({
   };
 
   return (
-    <div className="bg-white/95 backdrop-blur-xs border-b border-slate-200 sticky top-0 z-20">
+    <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs border-b border-slate-200 dark:border-slate-800 sticky top-0 z-20 transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 space-y-2.5">
-        {/* Row 1: Club Switcher & Mode/Status Segmented Controls */}
+        {/* Row 1: Club Switcher & Mode/Density/Switch Controls */}
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
           {/* Club Filter Segmented Control */}
           <div
@@ -129,8 +135,8 @@ export const FiltersBar: React.FC<FiltersBarProps> = ({
               onClick={() => onSelectClub('ALL')}
               className={`h-8 px-3 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 selectedClub === 'ALL'
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                  ? 'bg-slate-900 dark:bg-blue-600 text-white'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
               Tutte le Società
@@ -147,8 +153,8 @@ export const FiltersBar: React.FC<FiltersBarProps> = ({
                   onClick={() => onSelectClub(club.id)}
                   className={`h-8 px-3 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-2 cursor-pointer ${
                     isSelected
-                      ? 'bg-slate-900 text-white'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                      ? 'bg-slate-900 dark:bg-blue-600 text-white'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
                   }`}
                 >
                   <span
@@ -162,21 +168,21 @@ export const FiltersBar: React.FC<FiltersBarProps> = ({
             })}
           </div>
 
-          {/* Right Controls: View Mode (Elenco / Tabella / Calendario), Solo Casa, Status */}
+          {/* Right Controls: View Mode, Density Switch, Solo Casa Native Switch, Status */}
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             {/* 3-Way View Mode Toggle */}
             <div
               role="group"
               aria-label="Modalità visualizzazione"
-              className="inline-flex rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 text-xs"
+              className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800 p-0.5 text-xs"
             >
               <button
                 type="button"
                 onClick={() => onToggleViewMode('list')}
                 className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   viewMode === 'list'
-                    ? 'bg-white text-slate-900 shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
                 title="Visualizzazione a schede dettagliate"
               >
@@ -188,8 +194,8 @@ export const FiltersBar: React.FC<FiltersBarProps> = ({
                 onClick={() => onToggleViewMode('table')}
                 className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   viewMode === 'table'
-                    ? 'bg-white text-slate-900 shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
                 title="Visualizzazione tabellare compatta ad alta densità"
               >
@@ -201,8 +207,8 @@ export const FiltersBar: React.FC<FiltersBarProps> = ({
                 onClick={() => onToggleViewMode('calendar')}
                 className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   viewMode === 'calendar'
-                    ? 'bg-white text-blue-700 shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-300 shadow-2xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
                 title="Visualizzazione calendario mensile e agenda"
               >
@@ -211,35 +217,78 @@ export const FiltersBar: React.FC<FiltersBarProps> = ({
               </button>
             </div>
 
-            {/* Home Match Toggle */}
-            <button
-              type="button"
-              onClick={() => onToggleOnlyHome(!onlyHomeMatches)}
-              aria-pressed={onlyHomeMatches}
-              className={`inline-flex items-center gap-1.5 h-8 px-3 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                onlyHomeMatches
-                  ? 'bg-amber-50 border-amber-300 text-amber-900'
-                  : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-              }`}
+            {/* Density Toggle (design-token-reactivity) */}
+            {viewMode !== 'calendar' && (
+              <div
+                role="group"
+                aria-label="Densità visualizzazione"
+                className="hidden sm:inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800 p-0.5 text-xs"
+              >
+                <button
+                  type="button"
+                  onClick={() => onDensityChange('comfortable')}
+                  aria-pressed={density === 'comfortable'}
+                  className={`inline-flex items-center gap-1 h-7 px-2 rounded-md font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    density === 'comfortable'
+                      ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                  title="Spaziatura ampia (Comfort)"
+                >
+                  <LayoutList className="w-3.5 h-3.5" />
+                  <span className="hidden xl:inline">Comfort</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDensityChange('compact')}
+                  aria-pressed={density === 'compact'}
+                  className={`inline-flex items-center gap-1 h-7 px-2 rounded-md font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    density === 'compact'
+                      ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                  title="Spaziatura ravvicinata (Compatta)"
+                >
+                  <Rows3 className="w-3.5 h-3.5" />
+                  <span className="hidden xl:inline">Compatta</span>
+                </button>
+              </div>
+            )}
+
+            {/* Native Switch Control for Home Matches (modern-web-guidance: switch) */}
+            <label
+              htmlFor="filter-only-home-switch"
               title="Per regolamento N.O.I.F., la PEC di forza pubblica va richiesta solo per le gare disputate in casa"
+              className={`inline-flex items-center gap-2 h-8 px-2.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer select-none ${
+                onlyHomeMatches
+                  ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200'
+                  : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700'
+              }`}
             >
-              <Home className={`w-3.5 h-3.5 ${onlyHomeMatches ? 'text-amber-600' : 'text-slate-400'}`} />
+              <input
+                id="filter-only-home-switch"
+                type="checkbox"
+                checked={onlyHomeMatches}
+                onChange={e => onToggleOnlyHome(e.target.checked)}
+                data-tone="amber"
+                className="mwg-switch"
+              />
               <span>Solo In Casa</span>
-            </button>
+            </label>
 
             {/* Status Segmented Filter */}
-            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 text-xs items-center">
+            <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800 p-0.5 text-xs items-center">
               <button
                 type="button"
                 onClick={() => onStatusFilterChange('da_inviare')}
                 className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   statusFilter === 'da_inviare'
-                    ? 'bg-white text-rose-700 shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white dark:bg-slate-700 text-rose-700 dark:text-rose-300 shadow-2xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
                 title="Gare con richiesta PEC ancora da inviare"
               >
-                <AlertCircle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                <AlertCircle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
                 <span>Da Inviare</span>
               </button>
 
@@ -248,12 +297,12 @@ export const FiltersBar: React.FC<FiltersBarProps> = ({
                 onClick={() => onStatusFilterChange('inviata')}
                 className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
                   statusFilter === 'inviata'
-                    ? 'bg-white text-emerald-700 shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white dark:bg-slate-700 text-emerald-700 dark:text-emerald-300 shadow-2xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
                 title="Gare con PEC già registrata come inviata"
               >
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 <span>Inviate ({totalSentCount})</span>
               </button>
 
@@ -262,8 +311,8 @@ export const FiltersBar: React.FC<FiltersBarProps> = ({
                 onClick={() => onStatusFilterChange('ALL')}
                 className={`h-7 px-2.5 rounded-md font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   statusFilter === 'ALL'
-                    ? 'bg-white text-slate-900 shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 Tutte
@@ -273,7 +322,7 @@ export const FiltersBar: React.FC<FiltersBarProps> = ({
         </div>
 
         {/* Row 2: Search (with Ctrl+K hint), Date Range, Category, Count & Select All */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-slate-100">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
           <div className="flex flex-1 flex-wrap items-center gap-2">
             {/* Search Input */}
             <div className="relative min-w-[210px] flex-1 max-w-xs">
@@ -284,20 +333,20 @@ export const FiltersBar: React.FC<FiltersBarProps> = ({
                 value={searchQuery}
                 onChange={e => onSearchChange(e.target.value)}
                 placeholder="Cerca squadra, data o girone..."
-                className="w-full h-8 pl-8 pr-12 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:bg-white transition-colors"
+                className="w-full h-8 pl-8 pr-12 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-blue-500 focus:bg-white dark:focus:bg-slate-950 transition-colors"
               />
               {searchQuery ? (
                 <button
                   type="button"
                   onClick={() => onSearchChange('')}
                   aria-label="Pulisci ricerca"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
               ) : (
                 <kbd
-                  className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono font-medium text-slate-400 bg-white border border-slate-200 rounded absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none"
+                  className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono font-medium text-slate-400 dark:text-slate-400 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none"
                   aria-hidden="true"
                 >
                   Ctrl K
@@ -312,7 +361,7 @@ export const FiltersBar: React.FC<FiltersBarProps> = ({
                   aria-label="Filtro periodo date"
                   value={dateRange.preset}
                   onChange={e => handlePresetSelect(e.target.value as DateRangePreset)}
-                  className="h-8 pl-7 pr-3 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:border-blue-500 focus:bg-white font-medium cursor-pointer"
+                  className="h-8 pl-7 pr-3 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-200 focus:border-blue-500 focus:bg-white dark:focus:bg-slate-950 font-medium cursor-pointer"
                 >
                   <option value="ALL">Tutte le Date</option>
                   <option value="CURRENT_MONTH">Questo Mese</option>
@@ -324,20 +373,20 @@ export const FiltersBar: React.FC<FiltersBarProps> = ({
               </div>
 
               {showCustomDateInputs && (
-                <div className="flex items-center gap-1.5 bg-slate-50 px-2 h-8 rounded-lg border border-slate-200 text-xs">
-                  <span className="text-[11px] text-slate-500 font-medium">Da</span>
+                <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800 px-2 h-8 rounded-lg border border-slate-200 dark:border-slate-700 text-xs">
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Da</span>
                   <input
                     type="date"
                     value={dateRange.startDate || ''}
                     onChange={e => onDateRangeChange({ ...dateRange, startDate: e.target.value })}
-                    className="bg-white border border-slate-200 rounded px-1.5 py-0.5 text-xs text-slate-800"
+                    className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded px-1.5 py-0.5 text-xs text-slate-800 dark:text-slate-100"
                   />
-                  <span className="text-[11px] text-slate-500 font-medium">A</span>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">A</span>
                   <input
                     type="date"
                     value={dateRange.endDate || ''}
                     onChange={e => onDateRangeChange({ ...dateRange, endDate: e.target.value })}
-                    className="bg-white border border-slate-200 rounded px-1.5 py-0.5 text-xs text-slate-800"
+                    className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded px-1.5 py-0.5 text-xs text-slate-800 dark:text-slate-100"
                   />
                 </div>
               )}
@@ -350,7 +399,7 @@ export const FiltersBar: React.FC<FiltersBarProps> = ({
                   aria-label="Filtro categoria"
                   value={selectedCategory}
                   onChange={e => onSelectCategory(e.target.value)}
-                  className="h-8 px-2.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:border-blue-500 focus:bg-white font-medium cursor-pointer max-w-[200px] truncate"
+                  className="h-8 px-2.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-200 focus:border-blue-500 focus:bg-white dark:focus:bg-slate-950 font-medium cursor-pointer max-w-[200px] truncate"
                 >
                   <option value="ALL">Tutte le Categorie ({availableCategories.length})</option>
                   {availableCategories.map(cat => (
@@ -364,20 +413,20 @@ export const FiltersBar: React.FC<FiltersBarProps> = ({
           </div>
 
           {/* Right Utilities: Visible Count, Hidden Sent Link, Export Excel & Select All */}
-          <div className="flex items-center gap-3 text-xs text-slate-600 justify-between sm:justify-end shrink-0">
+          <div className="flex items-center gap-3 text-xs text-slate-600 dark:text-slate-400 justify-between sm:justify-end shrink-0">
             <div className="flex items-center gap-2 tabular-nums whitespace-nowrap">
               <span>
-                <strong className="text-slate-900 font-semibold">{totalFilteredCount}</strong>{' '}
+                <strong className="text-slate-900 dark:text-white font-semibold">{totalFilteredCount}</strong>{' '}
                 {totalFilteredCount === 1 ? 'gara' : 'gare'}
               </span>
 
               {statusFilter === 'da_inviare' && totalSentCount > 0 && (
                 <>
-                  <span aria-hidden="true" className="text-slate-300">·</span>
+                  <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
                   <button
                     type="button"
                     onClick={() => onStatusFilterChange('inviata')}
-                    className="inline-flex items-center gap-1 text-emerald-700 hover:text-emerald-900 font-medium underline-offset-2 hover:underline transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 dark:hover:text-emerald-300 font-medium underline-offset-2 hover:underline transition-colors cursor-pointer"
                     title="Clicca per visualizzare le gare con PEC già inviata"
                   >
                     <EyeOff className="w-3 h-3 shrink-0" />
@@ -393,10 +442,10 @@ export const FiltersBar: React.FC<FiltersBarProps> = ({
                   <button
                     type="button"
                     onClick={onOpenExportExcel}
-                    className="inline-flex items-center gap-1.5 h-8 px-2.5 text-xs font-semibold rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 h-8 px-2.5 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 hover:border-slate-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     title="Esporta le gare filtrate in formato Excel (.xlsx) o CSV"
                   >
-                    <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+                    <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                     <span className="hidden md:inline">Esporta Excel</span>
                   </button>
                 )}
@@ -404,10 +453,10 @@ export const FiltersBar: React.FC<FiltersBarProps> = ({
                 <button
                   type="button"
                   onClick={onToggleSelectAll}
-                  className="inline-flex items-center gap-1.5 h-8 px-2.5 font-semibold text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer text-xs tabular-nums"
+                  className="inline-flex items-center gap-1.5 h-8 px-2.5 font-semibold text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer text-xs tabular-nums"
                 >
                   {isAllSelected ? (
-                    <CheckSquare className="w-4 h-4 text-blue-600" />
+                    <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                   ) : (
                     <Square className="w-4 h-4 text-slate-400" />
                   )}

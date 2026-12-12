@@ -19,6 +19,9 @@ interface CalendarViewProps {
   matches: Match[];
   onSelectMatch: (match: Match) => void;
   selectedClub: ClubId | 'ALL';
+  onHoverMatch?: (match: Match, rect: DOMRect) => void;
+  onLeaveHoverMatch?: () => void;
+  onContextMenu?: (match: Match, e: React.MouseEvent) => void;
 }
 
 type CalendarSubView = 'month' | 'agenda';
@@ -27,6 +30,9 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   matches,
   onSelectMatch,
   selectedClub,
+  onHoverMatch,
+  onLeaveHoverMatch,
+  onContextMenu,
 }) => {
   // Determine initial month based on earliest match or current date
   const initialDate = useMemo(() => {
@@ -139,23 +145,23 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const weekDayNames = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+    <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 hc-border overflow-hidden">
       {/* Calendar Top Toolbar */}
-      <div className="p-4 sm:px-6 sm:py-4 border-b border-slate-200 flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-slate-50/60">
+      <div className="p-4 sm:px-6 sm:py-4 border-b border-slate-200 dark:border-slate-800 flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-slate-50/60 dark:bg-slate-800/50">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
-            <CalendarIcon className="w-4.5 h-4.5 text-amber-400" />
+          <div className="w-9 h-9 rounded-lg bg-slate-900 dark:bg-blue-600 text-white flex items-center justify-center shrink-0">
+            <CalendarIcon className="w-4.5 h-4.5 text-amber-400 dark:text-white" />
           </div>
           <div>
             <div className="flex items-baseline gap-2.5">
-              <h2 className="font-display text-lg font-bold text-slate-900 capitalize tracking-tight">
+              <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white capitalize tracking-tight">
                 {monthName}
               </h2>
-              <span className="text-xs text-slate-500 font-medium tabular-nums">
+              <span className="text-xs text-slate-500 dark:text-slate-400 font-medium tabular-nums">
                 · {matchesInCurrentMonth} {matchesInCurrentMonth === 1 ? 'gara' : 'gare'}
               </span>
             </div>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               Visualizzazione orari, impianti e stato PEC differenziati per società sportiva
             </p>
           </div>
@@ -164,14 +170,14 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
         {/* Controls: Month Nav & View Switcher */}
         <div className="flex flex-wrap items-center gap-2">
           {/* Subview Toggle */}
-          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 text-xs">
+          <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800 p-0.5 text-xs">
             <button
               type="button"
               onClick={() => setSubView('month')}
               className={`h-7 px-3 rounded-md font-semibold transition-colors flex items-center gap-1.5 cursor-pointer ${
                 subView === 'month'
-                  ? 'bg-white text-slate-900 shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               <CalendarIcon className="w-3.5 h-3.5" />
@@ -182,8 +188,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               onClick={() => setSubView('agenda')}
               className={`h-7 px-3 rounded-md font-semibold transition-colors flex items-center gap-1.5 cursor-pointer ${
                 subView === 'agenda'
-                  ? 'bg-white text-slate-900 shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               <ListOrdered className="w-3.5 h-3.5" />
@@ -192,11 +198,11 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           </div>
 
           {/* Month Step Buttons */}
-          <div className="inline-flex items-center gap-0.5 rounded-lg border border-slate-200 bg-white p-0.5">
+          <div className="inline-flex items-center gap-0.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-0.5">
             <button
               type="button"
               onClick={prevMonth}
-              className="p-1.5 rounded-md text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+              className="p-1.5 rounded-md text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               title="Mese precedente"
               aria-label="Mese precedente"
             >
@@ -205,7 +211,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             <button
               type="button"
               onClick={jumpToEarliest}
-              className="px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 rounded-md transition-colors cursor-pointer"
+              className="px-2.5 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md transition-colors cursor-pointer"
               title="Torna alle gare in programma"
             >
               Oggi / Gare
@@ -213,7 +219,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             <button
               type="button"
               onClick={nextMonth}
-              className="p-1.5 rounded-md text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+              className="p-1.5 rounded-md text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               title="Mese successivo"
               aria-label="Mese successivo"
             >
@@ -224,12 +230,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       </div>
 
       {/* Clubs Color Legend */}
-      <div className="px-6 py-2.5 bg-white border-b border-slate-100 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
+      <div className="px-6 py-2.5 bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
         <span className="font-medium text-slate-400">
           Società:
         </span>
         {Object.values(CLUBS).map(club => (
-          <div key={club.id} className="flex items-center gap-1.5 font-medium text-slate-700">
+          <div key={club.id} className="flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-300">
             <span
               className="w-2.5 h-2.5 rounded-xs shrink-0"
               style={{ backgroundColor: club.primaryColor }}
@@ -238,13 +244,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             <span>{club.shortName}</span>
           </div>
         ))}
-        <div className="ml-auto hidden sm:flex items-center gap-4 text-[11px] text-slate-500">
+        <div className="ml-auto hidden sm:flex items-center gap-4 text-[11px] text-slate-500 dark:text-slate-400">
           <span className="flex items-center gap-1">
-            <Home className="w-3.5 h-3.5 text-amber-600" />
+            <Home className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
             <span>Gara in Casa (PEC)</span>
           </span>
           <span className="flex items-center gap-1">
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
             <span>PEC Inviata</span>
           </span>
         </div>
@@ -254,11 +260,11 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       {subView === 'month' && (
         <div className="p-3 sm:p-5">
           {/* Day of Week Headers */}
-          <div className="grid grid-cols-7 gap-1.5 sm:gap-2 mb-2 text-center text-xs font-semibold text-slate-500">
+          <div className="grid grid-cols-7 gap-1.5 sm:gap-2 mb-2 text-center text-xs font-semibold text-slate-500 dark:text-slate-400">
             {weekDayNames.map((name, i) => (
               <div
                 key={name}
-                className={`py-1.5 rounded-md ${i >= 5 ? 'text-amber-800 bg-amber-50/60' : ''}`}
+                className={`py-1.5 rounded-md ${i >= 5 ? 'text-amber-800 dark:text-amber-300 bg-amber-50/60 dark:bg-amber-950/30' : ''}`}
               >
                 {name}
               </div>
@@ -278,10 +284,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   className={`min-h-[110px] sm:min-h-[136px] p-1.5 sm:p-2 rounded-xl border flex flex-col justify-between transition-colors ${
                     dayItem.isCurrentMonth
                       ? isWeekend
-                        ? 'bg-amber-50/20 border-amber-200/50'
-                        : 'bg-white border-slate-200'
-                      : 'bg-slate-50/70 border-slate-100 text-slate-400'
-                  } ${isToday ? 'ring-2 ring-blue-500/30 border-blue-400 bg-blue-50/15' : ''}`}
+                        ? 'bg-amber-50/20 dark:bg-amber-950/15 border-amber-200/50 dark:border-amber-900/40'
+                        : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
+                      : 'bg-slate-50/70 dark:bg-slate-950/60 border-slate-100 dark:border-slate-800/50 text-slate-400 dark:text-slate-600'
+                  } ${isToday ? 'ring-2 ring-blue-500/30 border-blue-400 dark:border-blue-500 bg-blue-50/15 dark:bg-blue-950/30' : ''}`}
                 >
                   {/* Day Header */}
                   <div className="flex items-center justify-between pb-1 tabular-nums">
@@ -289,16 +295,16 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       className={`text-xs font-semibold ${
                         dayItem.isCurrentMonth
                           ? isWeekend
-                            ? 'text-amber-900'
-                            : 'text-slate-800'
-                          : 'text-slate-400'
+                            ? 'text-amber-900 dark:text-amber-300'
+                            : 'text-slate-800 dark:text-slate-200'
+                          : 'text-slate-400 dark:text-slate-600'
                       }`}
                     >
                       {dayItem.date.getDate()}
                     </span>
 
                     {dayMatches.length > 0 && (
-                      <span className="text-[11px] font-semibold text-slate-500">
+                      <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                         {dayMatches.length} {dayMatches.length === 1 ? 'gara' : 'gare'}
                       </span>
                     )}
@@ -313,11 +319,22 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                           type="button"
                           key={`${m.id}_${mIdx}`}
                           onClick={() => onSelectMatch(m)}
-                          className="w-full text-left p-1.5 rounded-lg border border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70 transition-colors group cursor-pointer"
+                          onMouseEnter={e => onHoverMatch?.(m, e.currentTarget.getBoundingClientRect())}
+                          onMouseLeave={() => onLeaveHoverMatch?.()}
+                          onFocus={e => onHoverMatch?.(m, e.currentTarget.getBoundingClientRect())}
+                          onBlur={() => onLeaveHoverMatch?.()}
+                          onContextMenu={e => {
+                            if (onContextMenu) {
+                              e.preventDefault();
+                              onContextMenu(m, e);
+                            }
+                          }}
+                          aria-describedby="match-hovercard-preview"
+                          className="w-full text-left p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/90 hover:border-slate-300 dark:hover:border-slate-600 hover:bg-slate-50/70 dark:hover:bg-slate-800 transition-colors group cursor-pointer"
                           title={`${m.squadraCasa} vs ${m.squadraOspite} - Ore ${m.ora} - Clicca per PEC`}
                         >
                           <div className="flex items-center justify-between gap-1 text-[10px]">
-                            <span className="font-semibold text-slate-700 inline-flex items-center gap-1 tabular-nums">
+                            <span className="font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 tabular-nums">
                               <span
                                 className="w-2 h-2 rounded-xs shrink-0"
                                 style={{ backgroundColor: club.primaryColor }}
@@ -329,21 +346,21 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                             <div className="flex items-center gap-1">
                               <span
                                 className={`text-[9px] font-semibold ${
-                                  m.isHome ? 'text-amber-700' : 'text-slate-400'
+                                  m.isHome ? 'text-amber-700 dark:text-amber-400' : 'text-slate-400 dark:text-slate-500'
                                 }`}
                               >
                                 {m.isHome ? 'Casa' : 'Trasf'}
                               </span>
                               {m.status === 'inviata' && (
-                                <CheckCircle2 className="w-2.5 h-2.5 text-emerald-600 shrink-0" />
+                                <CheckCircle2 className="w-2.5 h-2.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                               )}
                             </div>
                           </div>
 
-                          <div className="text-[11px] font-semibold text-slate-900 leading-tight truncate mt-0.5 group-hover:text-blue-700">
+                          <div className="text-[11px] font-semibold text-slate-900 dark:text-white leading-tight truncate mt-0.5 group-hover:text-blue-700 dark:group-hover:text-blue-400">
                             {m.squadraCasa}
                           </div>
-                          <div className="text-[10px] text-slate-500 leading-tight truncate">
+                          <div className="text-[10px] text-slate-500 dark:text-slate-400 leading-tight truncate">
                             vs {m.squadraOspite}
                           </div>
                         </button>
@@ -367,11 +384,11 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               return (
                 <div key={group.dateKey} className="space-y-3">
                   {/* Date Heading */}
-                  <div className="flex items-center gap-2 pb-1.5 border-b border-slate-200">
-                    <h3 className="font-display text-sm font-bold text-slate-900 capitalize">
+                  <div className="flex items-center gap-2 pb-1.5 border-b border-slate-200 dark:border-slate-800">
+                    <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white capitalize">
                       {formattedDate}
                     </h3>
-                    <span className="text-xs text-slate-500 font-medium ml-auto tabular-nums">
+                    <span className="text-xs text-slate-500 dark:text-slate-400 font-medium ml-auto tabular-nums">
                       {group.matches.length} {group.matches.length === 1 ? 'partita' : 'partite'}
                     </span>
                   </div>
@@ -383,11 +400,19 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       return (
                         <div
                           key={`${m.id}_${mIdx}`}
-                          className="p-4 rounded-xl border border-slate-200 bg-white hover:border-slate-300 transition-colors flex flex-col justify-between"
+                          onMouseEnter={e => onHoverMatch?.(m, e.currentTarget.getBoundingClientRect())}
+                          onMouseLeave={() => onLeaveHoverMatch?.()}
+                          onContextMenu={e => {
+                            if (onContextMenu) {
+                              e.preventDefault();
+                              onContextMenu(m, e);
+                            }
+                          }}
+                          className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800/50 hover:border-slate-300 dark:hover:border-slate-700 transition-colors flex flex-col justify-between"
                         >
                           <div>
                             <div className="flex items-center justify-between text-xs pb-2">
-                              <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800">
+                              <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200">
                                 <span
                                   className="w-2.5 h-2.5 rounded-xs shrink-0"
                                   style={{ backgroundColor: club.primaryColor }}
@@ -396,40 +421,40 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                                 <span>{club.name}</span>
                               </span>
                               <div className="flex items-center gap-2 tabular-nums">
-                                <span className="font-semibold text-slate-800 inline-flex items-center gap-1">
+                                <span className="font-semibold text-slate-800 dark:text-slate-200 inline-flex items-center gap-1">
                                   <Clock className="w-3.5 h-3.5 text-slate-400" />
                                   {m.ora}
                                 </span>
-                                <span className="text-slate-300">·</span>
-                                <span className={`font-semibold ${m.isHome ? 'text-amber-700' : 'text-slate-500'}`}>
+                                <span className="text-slate-300 dark:text-slate-700">·</span>
+                                <span className={`font-semibold ${m.isHome ? 'text-amber-700 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'}`}>
                                   {m.isHome ? 'In Casa' : 'Trasferta'}
                                 </span>
                               </div>
                             </div>
 
-                            <h4 className="font-display text-sm font-bold text-slate-900">
+                            <h4 className="font-display text-sm font-bold text-slate-900 dark:text-white">
                               {m.squadraCasa} vs {m.squadraOspite}
                             </h4>
 
-                            <div className="text-xs text-slate-500 mt-0.5">
+                            <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                               {m.campionato} · Girone {m.girone} · {m.giornata}
                             </div>
 
-                            <div className="flex items-center gap-1.5 text-xs text-slate-600 mt-2.5 pt-2.5 border-t border-slate-100">
+                            <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800">
                               <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                               <span className="truncate">{m.facilityText}</span>
                             </div>
                           </div>
 
-                          <div className="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                          <div className="pt-3 mt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
                             <span className="text-xs tabular-nums">
                               {m.status === 'inviata' ? (
-                                <span className="text-emerald-700 font-semibold inline-flex items-center gap-1">
+                                <span className="text-emerald-700 dark:text-emerald-400 font-semibold inline-flex items-center gap-1">
                                   <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                                   <span>Inviata {m.protocollo ? `· Prot. ${m.protocollo}` : ''}</span>
                                 </span>
                               ) : (
-                                <span className="text-rose-700 font-semibold inline-flex items-center gap-1">
+                                <span className="text-rose-700 dark:text-rose-400 font-semibold inline-flex items-center gap-1">
                                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                                   <span>PEC Da Inviare</span>
                                 </span>
@@ -439,7 +464,9 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                             <button
                               type="button"
                               onClick={() => onSelectMatch(m)}
-                              className="inline-flex items-center gap-1.5 text-xs font-semibold h-8 px-3 rounded-lg bg-slate-900 text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                              onFocus={e => onHoverMatch?.(m, e.currentTarget.getBoundingClientRect())}
+                              onBlur={() => onLeaveHoverMatch?.()}
+                              className="inline-flex items-center gap-1.5 text-xs font-semibold h-8 px-3 rounded-lg bg-slate-900 dark:bg-blue-600 text-white hover:bg-slate-800 dark:hover:bg-blue-500 transition-colors cursor-pointer"
                             >
                               <Eye className="w-3.5 h-3.5" />
                               <span>Bozza PEC</span>
@@ -453,7 +480,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               );
             })
           ) : (
-            <div className="p-8 text-center text-slate-500 text-xs">
+            <div className="p-8 text-center text-slate-500 dark:text-slate-400 text-xs">
               Nessuna gara registrata per l'agenda corrente.
             </div>
           )}

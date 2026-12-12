@@ -26,6 +26,7 @@ import {
 import { generateMatchPecPdf, generateConcatenatedPecPdf } from '../utils/pdfGenerator';
 import { formatCurrentSendDate, generateProtocolloNumber } from '../utils/matchMerger';
 import { normalizeToGGMMMAAAA, formatDateToGGMMMAAAA } from '../utils/dateUtils';
+import { ModalDialog } from './ModalDialog';
 
 interface BatchExportModalProps {
   isOpen: boolean;
@@ -63,8 +64,6 @@ export const BatchExportModal: React.FC<BatchExportModalProps> = ({
     }
   }, [isOpen, matches]);
 
-  if (!isOpen) return null;
-
   const targetMatches = matches.filter(m => selectedIds.includes(m.id));
 
   const toggleSelect = (id: string) => {
@@ -88,7 +87,6 @@ export const BatchExportModal: React.FC<BatchExportModalProps> = ({
     const dateToUse = customQuickDate.trim() || nowStr;
     onMarkMatchesAsSent(selectedIds, dateToUse);
 
-    // Update local state map so labels immediately show "Inviata"
     const updated: Record<string, string> = { ...localMarkedIds };
     selectedIds.forEach(id => {
       updated[id] = dateToUse;
@@ -194,7 +192,6 @@ Totale gare incluse: ${targetMatches.length}
       const nowStr = formatCurrentSendDate();
 
       targetMatches.forEach((m, idx) => {
-        // Ensure sent date and ordered sequential protocollo is populated on certificate
         const matchForPdf: Match = {
           ...m,
           status: 'inviata',
@@ -238,7 +235,7 @@ Totale gare incluse: ${targetMatches.length}
     }
   };
 
-  // 3b. Export Single Concatenated PDF File (Each Match on its own A4 page)
+  // 3b. Export Single Concatenated PDF File
   const handleExportConcatenatedPdf = () => {
     if (targetMatches.length === 0) return;
     setIsExporting(true);
@@ -276,7 +273,7 @@ Totale gare incluse: ${targetMatches.length}
     }
   };
 
-  // 4. Export CSV with Separated Fields as Columns (includes PEC status, date & protocol)
+  // 4. Export CSV
   const handleExportCsv = () => {
     if (targetMatches.length === 0) return;
 
@@ -296,7 +293,7 @@ Totale gare incluse: ${targetMatches.length}
     }
   };
 
-  // 4b. Export native Microsoft Excel (.XLSX) workbook
+  // 4b. Export Excel (.XLSX)
   const handleExportXlsx = () => {
     if (targetMatches.length === 0) return;
 
@@ -317,365 +314,365 @@ Totale gare incluse: ${targetMatches.length}
   };
 
   return (
-    <div
-      className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs overflow-y-auto"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <ModalDialog
+      isOpen={isOpen}
+      onClose={onClose}
+      labelledBy="batch-export-modal-title"
+      maxWidthClass="max-w-3xl"
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="batch-export-modal-title"
-        className="modal-panel bg-white rounded-2xl max-w-3xl w-full my-8 shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]"
-      >
-        {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2">
-            <Download className="w-5 h-5 text-blue-600" />
-            <h2 id="batch-export-modal-title" className="text-base font-bold text-slate-900">
-              Esporta Richieste PEC (Campi Separati e PDF)
-            </h2>
-          </div>
-          <button
-            onClick={onClose}
-            aria-label="Chiudi finestra"
-            className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
+      {/* Header */}
+      <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between shrink-0">
+        <div className="flex items-center gap-2">
+          <Download className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+          <h2 id="batch-export-modal-title" className="text-base font-bold text-slate-900 dark:text-white">
+            Esporta Richieste PEC (Campi Separati e PDF)
+          </h2>
         </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Chiudi finestra"
+          className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors cursor-pointer"
+        >
+          <X className="w-5 h-5" />
+        </button>
+      </div>
 
-        {/* Content */}
-        <div className="p-6 space-y-5 overflow-y-auto">
-          <p className="text-xs text-slate-600 leading-relaxed">
-            Scegli il formato con cui salvare o attestare le richieste per il Commissariato. Ciascun documento include i campi separati obbligatori, caratteri ad alta leggibilità, codice QR per controlli di polizia e l'attestazione formale di trasmissione alla PEC <strong>{COMMISSARIATO_INFO.pec}</strong>.
-          </p>
+      {/* Content */}
+      <div className="p-6 space-y-5 overflow-y-auto">
+        <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+          Scegli il formato con cui salvare o attestare le richieste per il Commissariato. Ciascun documento include i campi separati obbligatori, caratteri ad alta leggibilità, codice QR per controlli di polizia e l'attestazione formale di trasmissione alla PEC <strong>{COMMISSARIATO_INFO.pec}</strong>.
+        </p>
 
-          {/* ========================================================= */}
-          {/* --- QUICK ACTIONS SECTION (1-Click Mark All As Sent) --- */}
-          {/* ========================================================= */}
-          <div className="rounded-xl border-2 border-emerald-300 bg-linear-to-r from-emerald-50 via-teal-50/70 to-emerald-50 p-4 shadow-xs">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-start gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-                  <Zap className="w-4 h-4 fill-white text-emerald-100" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-xs font-bold text-emerald-950 uppercase tracking-wide">
-                      Azioni Rapide · Quick Actions
-                    </h3>
-                    <span className="text-[10px] bg-emerald-200/90 text-emerald-800 font-semibold px-2 py-0.5 rounded-full">
-                      1-Click
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-emerald-900/80 mt-0.5">
-                    Contrassegna tutte le gare selezionate ({targetMatches.length} di {matches.length}) come <strong>"Inviata"</strong> con un solo clic, applicando la data odierna come data di invio predefinita e assegnando i numeri di protocollo.
-                  </p>
-                </div>
+        {/* Quick Actions Section */}
+        <div className="rounded-xl border-2 border-emerald-300 dark:border-emerald-800 bg-linear-to-r from-emerald-50 via-teal-50/70 to-emerald-50 dark:from-emerald-950/40 dark:via-teal-950/30 dark:to-emerald-950/40 p-4 shadow-xs">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                <Zap className="w-4 h-4 fill-white text-emerald-100" />
               </div>
-
-              <div className="shrink-0 flex items-center">
-                <button
-                  type="button"
-                  onClick={handleQuickMarkAllSelectedAsSent}
-                  disabled={targetMatches.length === 0}
-                  className="w-full sm:w-auto px-4 py-2.5 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition-all shadow-xs flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer hover:shadow-md active:scale-98"
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Segna Selezionate come Inviate ({targetMatches.length})</span>
-                </button>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-xs font-bold text-emerald-950 dark:text-emerald-200 uppercase tracking-wide">
+                    Azioni Rapide · Quick Actions
+                  </h3>
+                  <span className="text-[10px] bg-emerald-200/90 dark:bg-emerald-900 text-emerald-800 dark:text-emerald-200 font-semibold px-2 py-0.5 rounded-full">
+                    1-Click
+                  </span>
+                </div>
+                <p className="text-[11px] text-emerald-900/80 dark:text-emerald-200/80 mt-0.5">
+                  Contrassegna tutte le gare selezionate ({targetMatches.length} di {matches.length}) come <strong>"Inviata"</strong> con un solo clic, applicando la data odierna come data di invio predefinita e assegnando i numeri di protocollo.
+                </p>
               </div>
             </div>
 
-            {/* Quick Actions Details & Controls */}
-            <div className="mt-3 pt-2.5 border-t border-emerald-200/70 flex flex-wrap items-center justify-between gap-2 text-[11px] text-emerald-800">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-semibold text-emerald-950">Data Invio Predefinita:</span>
-                {isEditingQuickDate ? (
-                  <div className="inline-flex items-center gap-1.5">
-                    <input
-                      type="text"
-                      value={customQuickDate}
-                      onChange={e => setCustomQuickDate(e.target.value)}
-                      placeholder={formatCurrentSendDate()}
-                      className="px-2 py-0.5 text-xs font-mono bg-white border border-emerald-400 rounded text-emerald-950 focus:outline-none focus:ring-2 focus:ring-emerald-500 w-44"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setIsEditingQuickDate(false)}
-                      className="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold cursor-pointer"
-                    >
-                      Applica
-                    </button>
-                  </div>
-                ) : (
-                  <>
-                    <span className="bg-white/90 border border-emerald-300 px-2 py-0.5 rounded-md font-bold text-emerald-900 flex items-center gap-1 shadow-2xs tabular-nums">
-                      <Calendar className="w-3 h-3 text-emerald-600" />
-                      {customQuickDate.trim() || `Oggi, ${formatCurrentSendDate()}`}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!customQuickDate) setCustomQuickDate(formatCurrentSendDate());
-                        setIsEditingQuickDate(true);
-                      }}
-                      className="text-[10px] text-emerald-700 underline hover:text-emerald-950 font-medium cursor-pointer ml-1"
-                    >
-                      {customQuickDate ? 'Modifica data' : 'Personalizza data'}
-                    </button>
-                  </>
-                )}
-                {customQuickDate && (
+            <div className="shrink-0 flex items-center">
+              <button
+                type="button"
+                onClick={handleQuickMarkAllSelectedAsSent}
+                disabled={targetMatches.length === 0}
+                className="w-full sm:w-auto px-4 py-2.5 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition-all shadow-xs flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Segna Selezionate come Inviate ({targetMatches.length})</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-3 pt-2.5 border-t border-emerald-200/70 dark:border-emerald-800/70 flex flex-wrap items-center justify-between gap-2 text-[11px] text-emerald-800 dark:text-emerald-300">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-semibold text-emerald-950 dark:text-emerald-200">Data Invio Predefinita:</span>
+              {isEditingQuickDate ? (
+                <div className="inline-flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    required
+                    minLength={6}
+                    value={customQuickDate}
+                    onChange={e => setCustomQuickDate(e.target.value)}
+                    placeholder={formatCurrentSendDate()}
+                    className="mwg-input px-2 py-0.5 text-xs font-mono bg-white dark:bg-slate-900 border border-emerald-400 dark:border-emerald-700 rounded text-emerald-950 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 w-44"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setIsEditingQuickDate(false)}
+                    className="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold cursor-pointer"
+                  >
+                    Applica
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <span className="bg-white/90 dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 px-2 py-0.5 rounded-md font-bold text-emerald-900 dark:text-emerald-300 flex items-center gap-1 shadow-2xs tabular-nums">
+                    <Calendar className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                    {customQuickDate.trim() || `Oggi, ${formatCurrentSendDate()}`}
+                  </span>
                   <button
                     type="button"
                     onClick={() => {
-                      setCustomQuickDate('');
-                      setIsEditingQuickDate(false);
+                      if (!customQuickDate) setCustomQuickDate(formatCurrentSendDate());
+                      setIsEditingQuickDate(true);
                     }}
-                    className="text-[10px] text-slate-500 hover:text-slate-800 cursor-pointer"
+                    className="text-[10px] text-emerald-700 dark:text-emerald-400 underline hover:text-emerald-950 font-medium cursor-pointer ml-1"
                   >
-                    (Ripristina odierna)
+                    {customQuickDate ? 'Modifica data' : 'Personalizza data'}
                   </button>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] bg-white/80 border border-emerald-200 text-emerald-900 px-2 py-0.5 rounded-md font-medium">
-                  Da Inviare: <strong>{targetMatches.filter(m => m.status !== 'inviata' && !localMarkedIds[m.id]).length}</strong>
-                </span>
-                <span className="text-[10px] bg-white/80 border border-emerald-200 text-emerald-900 px-2 py-0.5 rounded-md font-medium">
-                  Già Inviate: <strong>{targetMatches.filter(m => m.status === 'inviata' || localMarkedIds[m.id]).length}</strong>
-                </span>
-              </div>
-            </div>
-
-            {quickActionFeedback && (
-              <div className="mt-2.5 p-2.5 rounded-lg bg-emerald-100/90 border border-emerald-300 text-xs text-emerald-900 font-semibold flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-700 shrink-0" />
-                <span>{quickActionFeedback}</span>
-              </div>
-            )}
-          </div>
-
-          {/* Export Formats Cards: 5 formats */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {/* 1. File PDF Unico (Concatenato - 1 pagina per gara) - FEATURED */}
-            <div className="p-4 rounded-xl border-2 border-indigo-200 bg-indigo-50/50 flex flex-col justify-between hover:border-indigo-300 transition-colors shadow-2xs">
-              <div>
-                <div className="flex items-center justify-between mb-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center">
-                    <Printer className="w-4 h-4" />
-                  </div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider bg-indigo-200/80 text-indigo-800 px-2 py-0.5 rounded-full">
-                    Stampa Facile
-                  </span>
-                </div>
-                <h3 className="text-xs font-bold text-indigo-950">PDF Unico (Tutte le Gare)</h3>
-                <p className="text-[11px] text-indigo-900/80 mt-1">
-                  Un solo documento PDF con tutte le attestazioni: ciascuna gara ha la sua pagina A4 dedicata, pronto per la stampa immediata.
-                </p>
-              </div>
-              <button
-                onClick={handleExportConcatenatedPdf}
-                disabled={targetMatches.length === 0 || isExporting}
-                className="mt-4 w-full py-2 px-3 text-xs font-bold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 transition-colors disabled:opacity-50 cursor-pointer shadow-xs flex items-center justify-center gap-1.5"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                <span>{isExporting ? 'Generazione in corso...' : `Scarica PDF Unico (${targetMatches.length} Pag.)`}</span>
-              </button>
-            </div>
-
-            {/* 2. File PDF Ufficiali (ZIP) */}
-            <div className="p-4 rounded-xl border-2 border-red-200 bg-red-50/40 flex flex-col justify-between hover:border-red-300 transition-colors shadow-2xs">
-              <div>
-                <div className="w-8 h-8 rounded-lg bg-red-100 text-red-700 flex items-center justify-center mb-2.5">
-                  <FileCheck2 className="w-4 h-4" />
-                </div>
-                <h3 className="text-xs font-bold text-red-950">Attestazioni PDF Singole (.ZIP)</h3>
-                <p className="text-[11px] text-red-900/80 mt-1">
-                  Genera un archivio .ZIP contenente ciascun file PDF separato per ogni gara casalinga con codice QR di verifica e protocollo.
-                </p>
-              </div>
-              <button
-                onClick={handleExportPdfsZip}
-                disabled={targetMatches.length === 0 || isExporting}
-                className="mt-4 w-full py-2 px-3 text-xs font-bold rounded-lg bg-red-600 text-white hover:bg-red-700 transition-colors disabled:opacity-50 cursor-pointer shadow-xs"
-              >
-                {isExporting ? 'Generazione PDF...' : 'Scarica Tutti i PDF (.ZIP)'}
-              </button>
-            </div>
-
-            {/* 3. File TXT Unico */}
-            <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 flex flex-col justify-between hover:border-slate-300 transition-colors">
-              <div>
-                <div className="w-8 h-8 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center mb-2.5">
-                  <FileText className="w-4 h-4" />
-                </div>
-                <h3 className="text-xs font-bold text-slate-900">File TXT Unificato</h3>
-                <p className="text-[11px] text-slate-500 mt-1">
-                  Un unico file di testo strutturato con tutti i campi separati per ogni gara casalinga.
-                </p>
-              </div>
-              <button
-                onClick={handleExportUnifiedTxt}
-                disabled={targetMatches.length === 0}
-                className="mt-4 w-full py-2 px-3 text-xs font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition-colors disabled:opacity-50 cursor-pointer"
-              >
-                Scarica File .TXT
-              </button>
-            </div>
-
-            {/* 4. Archivio ZIP dei singoli TXT */}
-            <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 flex flex-col justify-between hover:border-slate-300 transition-colors">
-              <div>
-                <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center mb-2.5">
-                  <Archive className="w-4 h-4" />
-                </div>
-                <h3 className="text-xs font-bold text-slate-900">Archivio TXT Singoli (.ZIP)</h3>
-                <p className="text-[11px] text-slate-500 mt-1">
-                  Un archivio compresso con un singolo file .txt dedicato a ciascuna gara casalinga.
-                </p>
-              </div>
-              <button
-                onClick={handleExportZip}
-                disabled={targetMatches.length === 0 || isExporting}
-                className="mt-4 w-full py-2 px-3 text-xs font-semibold rounded-lg bg-amber-600 text-white hover:bg-amber-700 transition-colors disabled:opacity-50 cursor-pointer"
-              >
-                {isExporting ? 'Compressione...' : 'Scarica Singoli .TXT (.ZIP)'}
-              </button>
-            </div>
-
-            {/* 5. Tabella Excel & CSV (includes PEC status, date and protocol) */}
-            <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/50 flex flex-col justify-between hover:border-emerald-300 transition-colors sm:col-span-2">
-              <div className="flex items-start gap-3">
-                <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-                  <FileSpreadsheet className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-xs font-bold text-slate-900">Tabella Excel (.XLSX) & CSV</h3>
-                  <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
-                    Esporta un foglio di calcolo completo con tutte le colonne separate, inclusi espressamente <strong>Stato Invio PEC</strong>, <strong>Data di Invio</strong> e <strong>Numero di Protocollo</strong> generato.
-                  </p>
-                </div>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3">
+                </>
+              )}
+              {customQuickDate && (
                 <button
-                  onClick={handleExportXlsx}
-                  disabled={targetMatches.length === 0}
-                  className="w-full py-2 px-3 text-xs font-bold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition-colors disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs"
+                  type="button"
+                  onClick={() => {
+                    setCustomQuickDate('');
+                    setIsEditingQuickDate(false);
+                  }}
+                  className="text-[10px] text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white cursor-pointer"
                 >
-                  <FileSpreadsheet className="w-3.5 h-3.5" />
-                  <span>Scarica Excel (.XLSX)</span>
+                  (Ripristina odierna)
                 </button>
-                <button
-                  onClick={handleExportCsv}
-                  disabled={targetMatches.length === 0}
-                  className="w-full py-2 px-3 text-xs font-bold rounded-lg bg-teal-600 text-white hover:bg-teal-700 transition-colors disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs"
-                >
-                  <FileText className="w-3.5 h-3.5" />
-                  <span>Scarica File .CSV</span>
-                </button>
-              </div>
+              )}
             </div>
-          </div>
 
-          {/* Options & Matches Selection Checklist */}
-          <div className="border border-slate-200 rounded-xl p-4 bg-white space-y-3">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <span className="text-xs font-semibold text-slate-800">
-                Gare Selezionate da Includere ({targetMatches.length} di {matches.length})
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] bg-white/80 dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 px-2 py-0.5 rounded-md font-medium">
+                Da Inviare: <strong>{targetMatches.filter(m => m.status !== 'inviata' && !localMarkedIds[m.id]).length}</strong>
               </span>
-              <button
-                onClick={selectAll}
-                className="text-xs text-blue-600 hover:text-blue-800 font-medium cursor-pointer"
-              >
-                {selectedIds.length === matches.length ? 'Deseleziona Tutte' : 'Seleziona Tutte'}
-              </button>
-            </div>
-
-            {/* Match List Scrollbox */}
-            <div className="max-h-44 overflow-y-auto space-y-1.5 pr-1 text-xs">
-              {matches.map((m, mIdx) => {
-                const isChecked = selectedIds.includes(m.id);
-                return (
-                  <label
-                    key={`${m.id}_${mIdx}`}
-                    className="flex items-center gap-2 p-1.5 rounded hover:bg-slate-50 cursor-pointer"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={isChecked}
-                      onChange={() => toggleSelect(m.id)}
-                      className="w-3.5 h-3.5 rounded text-blue-600 border-slate-300 focus:ring-blue-500"
-                    />
-                    <span className="font-semibold text-slate-800">{m.squadraCasa} vs {m.squadraOspite}</span>
-                    <span className="text-slate-400">·</span>
-                    <span className="text-slate-500 font-medium">{resolveMatchCategory(m)}</span>
-                    <span className="text-slate-400">·</span>
-                    <span className="text-slate-500">{m.data} {m.ora}</span>
-                    {(m.status === 'inviata' || localMarkedIds[m.id]) && (
-                      <span className="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.5 rounded ml-auto flex items-center gap-1 font-medium">
-                        <Check className="w-2.5 h-2.5 text-emerald-600" />
-                        Inviata il {localMarkedIds[m.id] || m.pecSentDate || 'Data reg.'}
-                      </span>
-                    )}
-                  </label>
-                );
-              })}
-            </div>
-
-            {/* Checkbox Auto-mark as sent */}
-            <div className="pt-2 border-t border-slate-100 flex items-center gap-2">
-              <input
-                type="checkbox"
-                id="autoSent"
-                checked={autoMarkSent}
-                onChange={e => setAutoMarkSent(e.target.checked)}
-                className="w-4 h-4 rounded text-blue-600 border-slate-300 focus:ring-blue-500 cursor-pointer"
-              />
-              <label htmlFor="autoSent" className="text-xs text-slate-700 cursor-pointer">
-                Aggiorna automaticamente le gare selezionate con lo stato <strong>"PEC Inviata"</strong> e la data corrente
-              </label>
+              <span className="text-[10px] bg-white/80 dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 px-2 py-0.5 rounded-md font-medium">
+                Già Inviate: <strong>{targetMatches.filter(m => m.status === 'inviata' || localMarkedIds[m.id]).length}</strong>
+              </span>
             </div>
           </div>
 
-          {exportError && (
-            <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
-                <span>{exportError}</span>
+          {quickActionFeedback && (
+            <div className="mt-2.5 p-2.5 rounded-lg bg-emerald-100/90 dark:bg-emerald-900/60 border border-emerald-300 dark:border-emerald-700 text-xs text-emerald-900 dark:text-emerald-100 font-semibold flex items-center gap-2">
+              <Check className="w-4 h-4 text-emerald-700 dark:text-emerald-300 shrink-0" />
+              <span>{quickActionFeedback}</span>
+            </div>
+          )}
+        </div>
+
+        {/* Export Formats Cards: 5 formats */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {/* 1. File PDF Unico */}
+          <div className="p-4 rounded-xl border-2 border-indigo-200 dark:border-indigo-800 bg-indigo-50/50 dark:bg-indigo-950/35 flex flex-col justify-between hover:border-indigo-300 dark:hover:border-indigo-700 transition-colors shadow-2xs">
+            <div>
+              <div className="flex items-center justify-between mb-2.5">
+                <div className="w-8 h-8 rounded-lg bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 flex items-center justify-center">
+                  <Printer className="w-4 h-4" />
+                </div>
+                <span className="text-[10px] font-bold uppercase tracking-wider bg-indigo-200/80 dark:bg-indigo-900 text-indigo-800 dark:text-indigo-200 px-2 py-0.5 rounded-full">
+                  Stampa Facile
+                </span>
               </div>
+              <h3 className="text-xs font-bold text-indigo-950 dark:text-indigo-200">PDF Unico (Tutte le Gare)</h3>
+              <p className="text-[11px] text-indigo-900/80 dark:text-indigo-200/80 mt-1">
+                Un solo documento PDF con tutte le attestazioni: ciascuna gara ha la sua pagina A4 dedicata, pronto per la stampa immediata.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleExportConcatenatedPdf}
+              disabled={targetMatches.length === 0 || isExporting}
+              className="mt-4 w-full py-2 px-3 text-xs font-bold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 transition-colors disabled:opacity-50 cursor-pointer shadow-xs flex items-center justify-center gap-1.5"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>{isExporting ? 'Generazione in corso...' : `Scarica PDF Unico (${targetMatches.length} Pag.)`}</span>
+            </button>
+          </div>
+
+          {/* 2. File PDF Ufficiali (ZIP) */}
+          <div className="p-4 rounded-xl border-2 border-red-200 dark:border-red-800 bg-red-50/40 dark:bg-red-950/30 flex flex-col justify-between hover:border-red-300 dark:hover:border-red-700 transition-colors shadow-2xs">
+            <div>
+              <div className="w-8 h-8 rounded-lg bg-red-100 dark:bg-red-900/60 text-red-700 dark:text-red-300 flex items-center justify-center mb-2.5">
+                <FileCheck2 className="w-4 h-4" />
+              </div>
+              <h3 className="text-xs font-bold text-red-950 dark:text-red-200">Attestazioni PDF Singole (.ZIP)</h3>
+              <p className="text-[11px] text-red-900/80 dark:text-red-200/80 mt-1">
+                Genera un archivio .ZIP contenente ciascun file PDF separato per ogni gara casalinga con codice QR di verifica e protocollo.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleExportPdfsZip}
+              disabled={targetMatches.length === 0 || isExporting}
+              className="mt-4 w-full py-2 px-3 text-xs font-bold rounded-lg bg-red-600 text-white hover:bg-red-700 transition-colors disabled:opacity-50 cursor-pointer shadow-xs"
+            >
+              {isExporting ? 'Generazione PDF...' : 'Scarica Tutti i PDF (.ZIP)'}
+            </button>
+          </div>
+
+          {/* 3. File TXT Unico */}
+          <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 flex flex-col justify-between hover:border-slate-300 dark:hover:border-slate-600 transition-colors">
+            <div>
+              <div className="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 flex items-center justify-center mb-2.5">
+                <FileText className="w-4 h-4" />
+              </div>
+              <h3 className="text-xs font-bold text-slate-900 dark:text-white">File TXT Unificato</h3>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                Un unico file di testo strutturato con tutti i campi separati per ogni gara casalinga.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleExportUnifiedTxt}
+              disabled={targetMatches.length === 0}
+              className="mt-4 w-full py-2 px-3 text-xs font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition-colors disabled:opacity-50 cursor-pointer"
+            >
+              Scarica File .TXT
+            </button>
+          </div>
+
+          {/* 4. Archivio ZIP dei singoli TXT */}
+          <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 flex flex-col justify-between hover:border-slate-300 dark:hover:border-slate-600 transition-colors">
+            <div>
+              <div className="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 flex items-center justify-center mb-2.5">
+                <Archive className="w-4 h-4" />
+              </div>
+              <h3 className="text-xs font-bold text-slate-900 dark:text-white">Archivio TXT Singoli (.ZIP)</h3>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                Un archivio compresso con un singolo file .txt dedicato a ciascuna gara casalinga.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleExportZip}
+              disabled={targetMatches.length === 0 || isExporting}
+              className="mt-4 w-full py-2 px-3 text-xs font-semibold rounded-lg bg-amber-600 text-white hover:bg-amber-700 transition-colors disabled:opacity-50 cursor-pointer"
+            >
+              {isExporting ? 'Compressione...' : 'Scarica Singoli .TXT (.ZIP)'}
+            </button>
+          </div>
+
+          {/* 5. Tabella Excel & CSV */}
+          <div className="p-4 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/30 flex flex-col justify-between hover:border-emerald-300 dark:hover:border-emerald-700 transition-colors sm:col-span-2">
+            <div className="flex items-start gap-3">
+              <div className="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
+                <FileSpreadsheet className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="text-xs font-bold text-slate-900 dark:text-white">Tabella Excel (.XLSX) & CSV</h3>
+                <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
+                  Esporta un foglio di calcolo completo con tutte le colonne separate, inclusi espressamente <strong>Stato Invio PEC</strong>, <strong>Data di Invio</strong> e <strong>Numero di Protocollo</strong> generato.
+                </p>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3">
               <button
                 type="button"
-                onClick={() => setExportError(null)}
-                className="text-rose-500 hover:text-rose-800 text-xs font-bold cursor-pointer"
+                onClick={handleExportXlsx}
+                disabled={targetMatches.length === 0}
+                className="w-full py-2 px-3 text-xs font-bold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition-colors disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs"
               >
-                ✕
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                <span>Scarica Excel (.XLSX)</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleExportCsv}
+                disabled={targetMatches.length === 0}
+                className="w-full py-2 px-3 text-xs font-bold rounded-lg bg-teal-600 text-white hover:bg-teal-700 transition-colors disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                <span>Scarica File .CSV</span>
               </button>
             </div>
-          )}
+          </div>
+        </div>
 
-          {exportSuccess && (
-            <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center gap-2">
-              <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>{exportSuccess}</span>
+        {/* Options & Matches Selection Checklist */}
+        <div className="border border-slate-200 dark:border-slate-700 rounded-xl p-4 bg-white dark:bg-slate-900 space-y-3">
+          <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+              Gare Selezionate da Includere ({targetMatches.length} di {matches.length})
+            </span>
+            <button
+              type="button"
+              onClick={selectAll}
+              className="text-xs text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 font-medium cursor-pointer"
+            >
+              {selectedIds.length === matches.length ? 'Deseleziona Tutte' : 'Seleziona Tutte'}
+            </button>
+          </div>
+
+          <div className="max-h-44 overflow-y-auto space-y-1.5 pr-1 text-xs">
+            {matches.map((m, mIdx) => {
+              const isChecked = selectedIds.includes(m.id);
+              return (
+                <label
+                  key={`${m.id}_${mIdx}`}
+                  className="flex items-center gap-2 p-1.5 rounded hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  <input
+                    type="checkbox"
+                    checked={isChecked}
+                    onChange={() => toggleSelect(m.id)}
+                    className="w-3.5 h-3.5 rounded text-blue-600 border-slate-300 dark:border-slate-600 focus:ring-blue-500"
+                  />
+                  <span className="font-semibold text-slate-800 dark:text-slate-100">{m.squadraCasa} vs {m.squadraOspite}</span>
+                  <span className="text-slate-400">·</span>
+                  <span className="text-slate-500 dark:text-slate-400 font-medium">{resolveMatchCategory(m)}</span>
+                  <span className="text-slate-400">·</span>
+                  <span className="text-slate-500 dark:text-slate-400 tabular-nums">{m.data} {m.ora}</span>
+                  {(m.status === 'inviata' || localMarkedIds[m.id]) && (
+                    <span className="text-[10px] bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 px-1.5 py-0.5 rounded ml-auto flex items-center gap-1 font-medium">
+                      <Check className="w-2.5 h-2.5 text-emerald-600 dark:text-emerald-400" />
+                      Inviata il {localMarkedIds[m.id] || m.pecSentDate || 'Data reg.'}
+                    </span>
+                  )}
+                </label>
+              );
+            })}
+          </div>
+
+          {/* Native Switch Auto-mark as sent */}
+          <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center gap-3">
+            <input
+              type="checkbox"
+              id="autoSent"
+              checked={autoMarkSent}
+              onChange={e => setAutoMarkSent(e.target.checked)}
+              className="mwg-switch"
+            />
+            <label htmlFor="autoSent" className="text-xs text-slate-700 dark:text-slate-300 cursor-pointer select-none">
+              Aggiorna automaticamente le gare selezionate con lo stato <strong>"PEC Inviata"</strong> e la data corrente
+            </label>
+          </div>
+        </div>
+
+        {exportError && (
+          <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-xs text-rose-800 dark:text-rose-200 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+              <span>{exportError}</span>
             </div>
-          )}
-        </div>
+            <button
+              type="button"
+              onClick={() => setExportError(null)}
+              className="text-rose-500 hover:text-rose-800 dark:hover:text-rose-200 text-xs font-bold cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+        )}
 
-        {/* Footer */}
-        <div className="px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-end shrink-0">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 text-xs font-medium rounded-lg text-slate-700 hover:bg-slate-200 transition-colors cursor-pointer"
-          >
-            Chiudi
-          </button>
-        </div>
+        {exportSuccess && (
+          <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-200 flex items-center gap-2">
+            <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <span>{exportSuccess}</span>
+          </div>
+        )}
       </div>
-    </div>
+
+      {/* Footer */}
+      <div className="px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 flex items-center justify-end shrink-0">
+        <button
+          type="button"
+          onClick={onClose}
+          className="px-4 py-2 text-xs font-medium rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+        >
+          Chiudi
+        </button>
+      </div>
+    </ModalDialog>
   );
 };

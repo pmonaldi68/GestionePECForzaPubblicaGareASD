@@ -3,12 +3,32 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="text-scale" content="scale" />
     <title>Gestione PEC Forza Pubblica - Gare ASD</title>
     <meta name="description" content="Applicativo per la generazione e gestione automatica delle richieste PEC di Forza Pubblica al Commissariato di Polizia per le gare casalinghe delle ASD sportive." />
     <meta property="og:title" content="Gestione PEC Forza Pubblica - Gare ASD" />
     <meta property="og:description" content="Applicativo per la generazione e gestione automatica delle richieste PEC di Forza Pubblica al Commissariato di Polizia per le gare casalinghe delle ASD sportive." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
+    <script>
+      (function () {
+        try {
+          var pref = localStorage.getItem('asd_pec_theme_v1') || 'system';
+          var meta = document.querySelector('meta[name="color-scheme"]');
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var isDark = pref === 'dark' || (pref === 'system' && prefersDark);
+          document.documentElement.classList.toggle('dark', isDark);
+          document.documentElement.classList.toggle('light', pref === 'light');
+          document.documentElement.dataset.theme = pref;
+          if (meta) {
+            meta.setAttribute('content', pref === 'system' ? 'light dark' : pref);
+          }
+          var density = localStorage.getItem('asd_pec_density_v1') || 'comfortable';
+          document.documentElement.dataset.density = density === 'compact' ? 'compact' : 'comfortable';
+        } catch (e) {}
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

@@ -33,6 +33,7 @@ import {
 } from '../services/googleDriveService';
 import { mergeMatchesPreservingSent, ensureUniqueMatchIds } from '../utils/matchMerger';
 import { STATUS_REGISTRY_STORAGE_KEY } from '../utils/statusRegistry';
+import { ModalDialog } from './ModalDialog';
 
 interface GoogleDriveSyncModalProps {
   isOpen: boolean;
@@ -83,7 +84,6 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
   const [confirmLoadOpen, setConfirmLoadOpen] = useState<boolean>(false);
   const [loadMode, setLoadMode] = useState<'replace' | 'merge'>('replace');
 
-  // Check cloud status when user logs in or modal opens
   useEffect(() => {
     let isMounted = true;
     if (isOpen && user) {
@@ -122,11 +122,8 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
     };
   }, [isOpen, user]);
 
-  if (!isOpen) return null;
-
   const totalMatches = matches.length;
   const sentMatches = matches.filter(m => m.status === 'inviata').length;
-  const pendingMatches = totalMatches - sentMatches;
 
   const handleSignIn = async () => {
     setIsLoading(true);
@@ -137,7 +134,6 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
       if (res) {
         onUserChange(res.user);
         setSuccessMessage(`Accesso effettuato con ${res.user.email}!`);
-        // Check cloud status
         const status = await checkDriveBackupStatus(res.accessToken);
         if (status) setCloudStatus(status);
         setTimeout(() => setSuccessMessage(null), 3500);
@@ -190,7 +186,6 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
     try {
       let token = await getAccessToken();
       if (!token) {
-        // Re-authenticate if token is missing
         const loginRes = await googleSignIn();
         if (!loginRes) throw new Error('Autenticazione richiesta.');
         token = loginRes.accessToken;
@@ -208,7 +203,6 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
         `Archivio salvato con successo su Google Drive nella cartella "${DRIVE_FOLDER_NAME}"! (${totalMatches} gare, ${sentMatches} protocolli).`
       );
 
-      // Refresh cloud status
       setCloudStatus({
         exists: true,
         fileId: res.fileId,
@@ -253,7 +247,6 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
         throw new Error('Il file presente su Google Drive non ha una struttura valida.');
       }
 
-      // Restore status registry to localStorage if present in payload
       if (payload.statusRegistry && typeof payload.statusRegistry === 'object') {
         try {
           localStorage.setItem(STATUS_REGISTRY_STORAGE_KEY, JSON.stringify(payload.statusRegistry));
@@ -281,7 +274,6 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
           : `Gare da Google Drive unite con successo all'archivio corrente. Totale: ${finalMatches.length} gare.`
       );
 
-      // Update cloud status
       setCloudStatus(prev => ({
         exists: true,
         fileId: backup.fileId,
@@ -303,153 +295,157 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
   };
 
   return (
-    <div
-      className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs overflow-y-auto"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !confirmSaveOpen && !confirmLoadOpen) {
-          onClose();
-        }
-      }}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="drive-sync-modal-title"
-        className="modal-panel bg-white rounded-2xl max-w-2xl w-full my-8 shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]"
+    <>
+      <ModalDialog
+        isOpen={isOpen}
+        onClose={() => {
+          if (!confirmSaveOpen && !confirmLoadOpen) {
+            onClose();
+          }
+        }}
+        labelledBy="drive-sync-modal-title"
+        maxWidthClass="max-w-2xl"
       >
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-200 bg-linear-to-r from-blue-50 via-sky-50 to-slate-50 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs">
+        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-linear-to-r from-blue-50 via-sky-50 to-slate-50 dark:from-blue-950/50 dark:via-sky-950/30 dark:to-slate-900 flex items-center justify-between shrink-0 gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs shrink-0">
               <Cloud className="w-5 h-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 id="drive-sync-modal-title" className="text-base font-bold text-slate-900">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 id="drive-sync-modal-title" className="text-base font-bold text-slate-900 dark:text-white">
                   Sincronizzazione Google Drive
                 </h2>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-blue-100 text-blue-800 border border-blue-200">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-blue-100 dark:bg-blue-950/70 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
                   Multi-Dispositivo
                 </span>
               </div>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Salva il tuo lavoro sul cloud e riprendi le richieste PEC su un altro computer in tempo reale
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
             aria-label="Chiudi finestra"
-            className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
+            className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Feedback Alerts */}
-        <div className="px-6 pt-4 space-y-2">
-          {successMessage && (
-            <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-semibold flex items-center gap-2 animate-in fade-in">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>{successMessage}</span>
-            </div>
-          )}
-
-          {errorMessage && (
-            <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-900 rounded-xl text-xs space-y-2.5 animate-in fade-in">
-              <div className="flex items-start gap-2 font-semibold">
-                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                <div className="flex-1 leading-relaxed">{errorMessage}</div>
-                <button
-                  onClick={() => { setErrorMessage(null); setNeedsDriveReauth(false); }}
-                  className="text-rose-500 hover:text-rose-800 text-xs font-bold cursor-pointer"
-                >
-                  ✕
-                </button>
+        {(successMessage || errorMessage) && (
+          <div className="px-6 pt-4 space-y-2 shrink-0">
+            {successMessage && (
+              <div className="p-3 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 rounded-xl text-xs font-semibold flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span>{successMessage}</span>
               </div>
-              {needsDriveReauth && (
-                <div className="pl-6 space-y-2 border-t border-rose-200/70 pt-2">
-                  <ul className="list-disc pl-4 space-y-1 text-[11px] text-rose-800">
-                    <li>
-                      Nella finestra di accesso Google, <strong>spunta la casella</strong> per consentire l&apos;accesso ai file creati dall&apos;app su Google Drive.
-                    </li>
-                    <li>
-                      Se il blocco persiste, verifica su <strong>Google Cloud Console → API e servizi → Schermata consenso OAuth</strong> che l&apos;ambito <code className="bg-rose-100 px-1 rounded">.../auth/drive.file</code> sia presente e che la tua email sia tra gli utenti di test (se l&apos;app è in modalità Test).
-                    </li>
-                  </ul>
+            )}
+
+            {errorMessage && (
+              <div className="p-3.5 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-900 dark:text-rose-100 rounded-xl text-xs space-y-2.5">
+                <div className="flex items-start gap-2 font-semibold">
+                  <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                  <div className="flex-1 leading-relaxed">{errorMessage}</div>
                   <button
-                    onClick={handleSignIn}
-                    disabled={isLoading}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold shadow-xs transition-colors cursor-pointer"
+                    type="button"
+                    onClick={() => { setErrorMessage(null); setNeedsDriveReauth(false); }}
+                    aria-label="Chiudi errore"
+                    className="text-rose-500 hover:text-rose-800 dark:hover:text-rose-200 text-xs font-bold cursor-pointer"
                   >
-                    <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-                    <span>Riconnetti Google e Concedi Permessi Drive</span>
+                    ✕
                   </button>
                 </div>
-              )}
-            </div>
-          )}
-        </div>
+                {needsDriveReauth && (
+                  <div className="pl-6 space-y-2 border-t border-rose-200/70 dark:border-rose-800/70 pt-2">
+                    <ul className="list-disc pl-4 space-y-1 text-[11px] text-rose-800 dark:text-rose-200">
+                      <li>
+                        Nella finestra di accesso Google, <strong>spunta la casella</strong> per consentire l&apos;accesso ai file creati dall&apos;app su Google Drive.
+                      </li>
+                      <li>
+                        Se il blocco persiste, verifica su <strong>Google Cloud Console → API e servizi → Schermata consenso OAuth</strong> che l&apos;ambito <code className="bg-rose-100 dark:bg-rose-900/70 px-1 rounded">.../auth/drive.file</code> sia presente e che la tua email sia tra gli utenti di test (se l&apos;app è in modalità Test).
+                      </li>
+                    </ul>
+                    <button
+                      type="button"
+                      onClick={handleSignIn}
+                      disabled={isLoading}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold shadow-xs transition-colors cursor-pointer"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+                      <span>Riconnetti Google e Concedi Permessi Drive</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="p-6 space-y-5 overflow-y-auto">
           {/* User Authentication Status Card */}
-          <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             {user ? (
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 min-w-0">
                 {user.photoURL ? (
                   <img
                     src={user.photoURL}
                     alt={user.displayName || 'Utente'}
-                    className="w-10 h-10 rounded-full border border-blue-200"
+                    className="w-10 h-10 rounded-full border border-blue-200 dark:border-blue-800 shrink-0"
                   />
                 ) : (
-                  <div className="w-10 h-10 rounded-full bg-blue-600 text-white font-bold flex items-center justify-center text-sm">
+                  <div className="w-10 h-10 rounded-full bg-blue-600 text-white font-bold flex items-center justify-center text-sm shrink-0">
                     {user.email ? user.email.charAt(0).toUpperCase() : 'U'}
                   </div>
                 )}
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <strong className="text-xs font-bold text-slate-900">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <strong className="text-xs font-bold text-slate-900 dark:text-white truncate">
                       {user.displayName || user.email}
                     </strong>
-                    <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center gap-1">
+                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 flex items-center gap-1">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                       Connesso
                     </span>
                   </div>
-                  <span className="text-[11px] text-slate-500 block">
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate">
                     {user.email}
                   </span>
                 </div>
               </div>
             ) : (
               <div className="space-y-1">
-                <strong className="text-xs font-bold text-slate-900 block">
+                <strong className="text-xs font-bold text-slate-900 dark:text-white block">
                   Nessun account Google collegato
                 </strong>
-                <p className="text-[11px] text-slate-500 leading-tight">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight">
                   Accedi con il tuo account Google per salvare l'archivio direttamente nel tuo Google Drive personale.
                 </p>
               </div>
             )}
 
-            <div>
+            <div className="shrink-0">
               {user ? (
                 <button
+                  type="button"
                   onClick={handleSignOut}
                   disabled={isLoading}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-medium transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  <LogOut className="w-3.5 h-3.5 text-slate-500" />
+                  <LogOut className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
                   <span>Disconnetti</span>
                 </button>
               ) : (
                 <button
+                  type="button"
                   onClick={handleSignIn}
                   disabled={isLoading}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 text-xs font-bold shadow-xs transition-all cursor-pointer"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold shadow-xs transition-all cursor-pointer whitespace-nowrap"
                 >
-                  {/* Official Google 'G' icon */}
                   <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
                     <path
                       fill="#4285F4"
@@ -475,39 +471,39 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
           </div>
 
           {/* Multi-Device Instructions Guide */}
-          <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-4 space-y-3">
-            <div className="flex items-center gap-2 text-blue-950 font-bold text-xs uppercase tracking-wider">
-              <Laptop className="w-4 h-4 text-blue-600" />
+          <div className="rounded-xl border border-blue-200 dark:border-blue-800/80 bg-blue-50/50 dark:bg-blue-950/30 p-4 space-y-3">
+            <div className="flex items-center gap-2 text-blue-950 dark:text-blue-200 font-bold text-xs uppercase tracking-wider">
+              <Laptop className="w-4 h-4 text-blue-600 dark:text-blue-400" />
               <span>Come proseguire il lavoro da un altro PC:</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-              <div className="bg-white p-3 rounded-lg border border-blue-100 shadow-2xs space-y-1">
-                <div className="flex items-center gap-1.5 font-bold text-blue-900">
+              <div className="bg-white dark:bg-slate-900 p-3 rounded-lg border border-blue-100 dark:border-slate-700/80 shadow-2xs space-y-1">
+                <div className="flex items-center gap-1.5 font-bold text-blue-900 dark:text-blue-300">
                   <span className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center text-[10px]">1</span>
                   <span>Salva qui su Drive</span>
                 </div>
-                <p className="text-[11px] text-slate-600 leading-snug">
+                <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-snug">
                   Clicca su <strong>"Salva Lavoro su Drive"</strong>. Verrà creata la cartella <em>"{DRIVE_FOLDER_NAME}"</em> con tutte le gare e i protocolli.
                 </p>
               </div>
 
-              <div className="bg-white p-3 rounded-lg border border-blue-100 shadow-2xs space-y-1">
-                <div className="flex items-center gap-1.5 font-bold text-blue-900">
+              <div className="bg-white dark:bg-slate-900 p-3 rounded-lg border border-blue-100 dark:border-slate-700/80 shadow-2xs space-y-1">
+                <div className="flex items-center gap-1.5 font-bold text-blue-900 dark:text-blue-300">
                   <span className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center text-[10px]">2</span>
                   <span>Apri l'altro PC</span>
                 </div>
-                <p className="text-[11px] text-slate-600 leading-snug">
+                <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-snug">
                   Accedi all'applicazione dal nuovo computer ed effettua il login con lo stesso account Google (<strong>{user?.email || 'paolomonaldi@gmail.com'}</strong>).
                 </p>
               </div>
 
-              <div className="bg-white p-3 rounded-lg border border-blue-100 shadow-2xs space-y-1">
-                <div className="flex items-center gap-1.5 font-bold text-blue-900">
+              <div className="bg-white dark:bg-slate-900 p-3 rounded-lg border border-blue-100 dark:border-slate-700/80 shadow-2xs space-y-1">
+                <div className="flex items-center gap-1.5 font-bold text-blue-900 dark:text-blue-300">
                   <span className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center text-[10px]">3</span>
                   <span>Carica da Drive</span>
                 </div>
-                <p className="text-[11px] text-slate-600 leading-snug">
+                <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-snug">
                   Clicca su <strong>"Carica da Drive"</strong>. Tutte le gare, le ricevute PEC inviate e i protocolli saranno ripristinati istantaneamente!
                 </p>
               </div>
@@ -516,49 +512,49 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
 
           {/* Cloud Status Info */}
           {user && (
-            <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2 flex-wrap border-b border-slate-100 dark:border-slate-800 pb-2">
                 <div className="flex items-center gap-2">
-                  <FolderOpen className="w-4 h-4 text-blue-600" />
-                  <span className="text-xs font-bold text-slate-800">
-                    Cartella Google Drive: <span className="text-blue-700">{DRIVE_FOLDER_NAME}</span>
+                  <FolderOpen className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                  <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                    Cartella Google Drive: <span className="text-blue-700 dark:text-blue-300">{DRIVE_FOLDER_NAME}</span>
                   </span>
                 </div>
                 {isCheckingCloud ? (
-                  <span className="text-[11px] text-slate-400 flex items-center gap-1">
-                    <RefreshCw className="w-3 h-3 animate-spin text-blue-600" />
+                  <span className="text-[11px] text-slate-400 dark:text-slate-500 flex items-center gap-1">
+                    <RefreshCw className="w-3 h-3 animate-spin text-blue-600 dark:text-blue-400" />
                     Verifica cloud...
                   </span>
                 ) : cloudStatus?.exists ? (
-                  <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 flex items-center gap-1">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                  <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800 flex items-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                     Archivio presente su Drive
                   </span>
                 ) : (
-                  <span className="text-[11px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
+                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700">
                     Nessun backup trovato su Drive
                   </span>
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-3 text-xs">
-                <div className="bg-slate-50 p-2.5 rounded-lg border border-slate-200/80">
-                  <span className="text-slate-400 block text-[10px] uppercase font-semibold">Stato Locale Attuale</span>
+              <div className="grid grid-cols-2 gap-3 text-xs tabular-nums">
+                <div className="bg-slate-50 dark:bg-slate-800/60 p-2.5 rounded-lg border border-slate-200/80 dark:border-slate-700/80">
+                  <span className="text-slate-400 dark:text-slate-500 block text-[10px] uppercase font-semibold">Stato Locale Attuale</span>
                   <div className="mt-1 flex items-baseline gap-2">
-                    <strong className="text-base font-bold text-slate-900">{totalMatches}</strong>
-                    <span className="text-[11px] text-slate-500">gare ({sentMatches} inviate)</span>
+                    <strong className="text-base font-bold text-slate-900 dark:text-white">{totalMatches}</strong>
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">gare ({sentMatches} inviate)</span>
                   </div>
                 </div>
 
-                <div className="bg-slate-50 p-2.5 rounded-lg border border-slate-200/80">
-                  <span className="text-slate-400 block text-[10px] uppercase font-semibold">Ultimo Aggiornamento Cloud</span>
+                <div className="bg-slate-50 dark:bg-slate-800/60 p-2.5 rounded-lg border border-slate-200/80 dark:border-slate-700/80">
+                  <span className="text-slate-400 dark:text-slate-500 block text-[10px] uppercase font-semibold">Ultimo Aggiornamento Cloud</span>
                   <div className="mt-1">
                     {cloudStatus?.modifiedTime ? (
-                      <span className="text-xs font-semibold text-slate-800">
+                      <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                         {new Date(cloudStatus.modifiedTime).toLocaleDateString('it-IT')} alle {new Date(cloudStatus.modifiedTime).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}
                       </span>
                     ) : (
-                      <span className="text-xs text-slate-400">Non ancora sincronizzato</span>
+                      <span className="text-xs text-slate-400 dark:text-slate-500">Non ancora sincronizzato</span>
                     )}
                   </div>
                 </div>
@@ -568,8 +564,8 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
 
           {/* Action Buttons */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-            {/* Save to Drive Button */}
             <button
+              type="button"
               onClick={() => {
                 if (!user) {
                   handleSignIn();
@@ -578,14 +574,14 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
                 }
               }}
               disabled={isLoading || matches.length === 0}
-              className="py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+              className="py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer whitespace-nowrap"
             >
               <UploadCloud className="w-4 h-4" />
               <span>Salva Lavoro su Google Drive</span>
             </button>
 
-            {/* Load from Drive Button */}
             <button
+              type="button"
               onClick={() => {
                 if (!user) {
                   handleSignIn();
@@ -594,10 +590,10 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
                 }
               }}
               disabled={isLoading || (!cloudStatus?.exists && Boolean(user))}
-              className={`py-3 px-4 rounded-xl font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer ${
+              className={`py-3 px-4 rounded-xl font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap ${
                 cloudStatus?.exists
                   ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                  : 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-700 cursor-not-allowed'
               }`}
             >
               <DownloadCloud className="w-4 h-4" />
@@ -607,180 +603,169 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between text-xs">
-          <span className="text-slate-500">
+        <div className="px-6 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between text-xs shrink-0">
+          <span className="text-slate-500 dark:text-slate-400 truncate">
             {user ? `Account: ${user.email}` : 'Accesso Google per sincronizzazione cloud'}
           </span>
           <button
+            type="button"
             onClick={onClose}
-            className="px-4 py-1.5 text-xs font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
+            className="px-4 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors cursor-pointer shrink-0"
           >
             Chiudi
           </button>
         </div>
-      </div>
+      </ModalDialog>
 
-      {/* CONFIRMATION MODAL: SAVE TO DRIVE */}
-      {confirmSaveOpen && (
-        <div
-          className="modal-backdrop fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-xs"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setConfirmSaveOpen(false);
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="drive-confirm-save-title"
-            className="modal-panel bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4"
-          >
-            <div className="flex items-center gap-3 text-blue-700">
-              <div className="w-10 h-10 rounded-xl bg-blue-100 flex items-center justify-center">
-                <UploadCloud className="w-5 h-5 text-blue-600" />
-              </div>
-              <div>
-                <h3 id="drive-confirm-save-title" className="text-sm font-bold text-slate-900">
-                  Conferma Salvataggio su Google Drive
-                </h3>
-                <span className="text-xs text-slate-500">
-                  Account: {user?.email}
-                </span>
-              </div>
-            </div>
-
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Stai per caricare l'intero archivio nella cartella <strong className="text-slate-900">"{DRIVE_FOLDER_NAME}"</strong> su Google Drive:
-            </p>
-
-            <div className="p-3 rounded-lg bg-blue-50/70 border border-blue-200 text-xs text-blue-950 space-y-1">
-              <div className="flex justify-between">
-                <span>Gare nel calendario:</span>
-                <strong className="font-bold">{totalMatches}</strong>
-              </div>
-              <div className="flex justify-between">
-                <span>Ricevute PEC inviate e protocolli:</span>
-                <strong className="font-bold text-emerald-800">{sentMatches}</strong>
-              </div>
-              <div className="flex justify-between">
-                <span>File di destinazione:</span>
-                <span className="font-mono text-[11px] text-blue-800">{DRIVE_BACKUP_FILENAME}</span>
-              </div>
-            </div>
-
-            <p className="text-[11px] text-slate-500">
-              Se esisteva già una copia precedente sul cloud, verrà aggiornata con lo stato corrente.
-            </p>
-
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                onClick={() => setConfirmSaveOpen(false)}
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
-              >
-                Annulla
-              </button>
-              <button
-                onClick={executeSaveToDrive}
-                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition-colors cursor-pointer"
-              >
-                Sì, Salva su Google Drive
-              </button>
-            </div>
+      {/* NESTED CONFIRMATION DIALOG: SAVE TO DRIVE */}
+      <ModalDialog
+        isOpen={confirmSaveOpen}
+        onClose={() => setConfirmSaveOpen(false)}
+        labelledBy="drive-confirm-save-title"
+        maxWidthClass="max-w-md"
+        className="p-6 space-y-4"
+      >
+        <div className="flex items-center gap-3 text-blue-700 dark:text-blue-400">
+          <div className="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-950/70 flex items-center justify-center shrink-0">
+            <UploadCloud className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+          </div>
+          <div className="min-w-0">
+            <h3 id="drive-confirm-save-title" className="text-sm font-bold text-slate-900 dark:text-white">
+              Conferma Salvataggio su Google Drive
+            </h3>
+            <span className="text-xs text-slate-500 dark:text-slate-400 truncate block">
+              Account: {user?.email}
+            </span>
           </div>
         </div>
-      )}
 
-      {/* CONFIRMATION MODAL: LOAD FROM DRIVE */}
-      {confirmLoadOpen && (
-        <div
-          className="modal-backdrop fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-xs"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setConfirmLoadOpen(false);
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="drive-confirm-load-title"
-            className="modal-panel bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4"
-          >
-            <div className="flex items-center gap-3 text-emerald-700">
-              <div className="w-10 h-10 rounded-xl bg-emerald-100 flex items-center justify-center">
-                <DownloadCloud className="w-5 h-5 text-emerald-600" />
-              </div>
-              <div>
-                <h3 id="drive-confirm-load-title" className="text-sm font-bold text-slate-900">
-                  Conferma Caricamento da Google Drive
-                </h3>
-                <span className="text-xs text-slate-500">
-                  Ripristina archivio su questo PC
-                </span>
-              </div>
-            </div>
+        <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+          Stai per caricare l'intero archivio nella cartella <strong className="text-slate-900 dark:text-white">"{DRIVE_FOLDER_NAME}"</strong> su Google Drive:
+        </p>
 
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Vuoi scaricare e applicare l'archivio salvato su Google Drive?
-            </p>
-
-            {/* Mode selection */}
-            <div className="space-y-2 text-xs">
-              <label className={`p-2.5 rounded-lg border flex items-start gap-2 cursor-pointer ${
-                loadMode === 'replace'
-                  ? 'bg-emerald-50/70 border-emerald-500 ring-1 ring-emerald-500'
-                  : 'bg-white border-slate-200'
-              }`}>
-                <input
-                  type="radio"
-                  name="driveLoadMode"
-                  checked={loadMode === 'replace'}
-                  onChange={() => setLoadMode('replace')}
-                  className="mt-0.5 text-emerald-600"
-                />
-                <div>
-                  <strong className="text-slate-900 block font-bold">Sostituisci Tutto (Consigliato per cambio PC)</strong>
-                  <span className="text-[11px] text-slate-500 leading-tight block">
-                    Carica esattamente la versione presente su Google Drive.
-                  </span>
-                </div>
-              </label>
-
-              <label className={`p-2.5 rounded-lg border flex items-start gap-2 cursor-pointer ${
-                loadMode === 'merge'
-                  ? 'bg-emerald-50/70 border-emerald-500 ring-1 ring-emerald-500'
-                  : 'bg-white border-slate-200'
-              }`}>
-                <input
-                  type="radio"
-                  name="driveLoadMode"
-                  checked={loadMode === 'merge'}
-                  onChange={() => setLoadMode('merge')}
-                  className="mt-0.5 text-emerald-600"
-                />
-                <div>
-                  <strong className="text-slate-900 block font-bold">Unisci con le gare attuali</strong>
-                  <span className="text-[11px] text-slate-500 leading-tight block">
-                    Mantiene eventuali gare non presenti nel file cloud.
-                  </span>
-                </div>
-              </label>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                onClick={() => setConfirmLoadOpen(false)}
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
-              >
-                Annulla
-              </button>
-              <button
-                onClick={executeLoadFromDrive}
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-colors cursor-pointer"
-              >
-                Sì, Carica da Google Drive
-              </button>
-            </div>
+        <div className="p-3 rounded-lg bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-xs text-blue-950 dark:text-blue-100 space-y-1 tabular-nums">
+          <div className="flex justify-between gap-2">
+            <span>Gare nel calendario:</span>
+            <strong className="font-bold">{totalMatches}</strong>
+          </div>
+          <div className="flex justify-between gap-2">
+            <span>Ricevute PEC inviate e protocolli:</span>
+            <strong className="font-bold text-emerald-800 dark:text-emerald-400">{sentMatches}</strong>
+          </div>
+          <div className="flex justify-between gap-2">
+            <span>File di destinazione:</span>
+            <span className="font-mono text-[11px] text-blue-800 dark:text-blue-300">{DRIVE_BACKUP_FILENAME}</span>
           </div>
         </div>
-      )}
-    </div>
+
+        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+          Se esisteva già una copia precedente sul cloud, verrà aggiornata con lo stato corrente.
+        </p>
+
+        <div className="flex items-center justify-end gap-2 pt-2">
+          <button
+            type="button"
+            onClick={() => setConfirmSaveOpen(false)}
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+          >
+            Annulla
+          </button>
+          <button
+            type="button"
+            onClick={executeSaveToDrive}
+            className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition-colors cursor-pointer"
+          >
+            Sì, Salva su Google Drive
+          </button>
+        </div>
+      </ModalDialog>
+
+      {/* NESTED CONFIRMATION DIALOG: LOAD FROM DRIVE */}
+      <ModalDialog
+        isOpen={confirmLoadOpen}
+        onClose={() => setConfirmLoadOpen(false)}
+        labelledBy="drive-confirm-load-title"
+        maxWidthClass="max-w-md"
+        className="p-6 space-y-4"
+      >
+        <div className="flex items-center gap-3 text-emerald-700 dark:text-emerald-400">
+          <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950/70 flex items-center justify-center shrink-0">
+            <DownloadCloud className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+          </div>
+          <div>
+            <h3 id="drive-confirm-load-title" className="text-sm font-bold text-slate-900 dark:text-white">
+              Conferma Caricamento da Google Drive
+            </h3>
+            <span className="text-xs text-slate-500 dark:text-slate-400">
+              Ripristina archivio su questo PC
+            </span>
+          </div>
+        </div>
+
+        <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+          Vuoi scaricare e applicare l'archivio salvato su Google Drive?
+        </p>
+
+        {/* Mode selection */}
+        <div className="space-y-2 text-xs">
+          <label className={`p-2.5 rounded-lg border flex items-start gap-2 cursor-pointer transition-colors ${
+            loadMode === 'replace'
+              ? 'bg-emerald-50/70 dark:bg-emerald-950/40 border-emerald-500 ring-1 ring-emerald-500'
+              : 'bg-white dark:bg-slate-800/60 border-slate-200 dark:border-slate-700'
+          }`}>
+            <input
+              type="radio"
+              name="driveLoadMode"
+              checked={loadMode === 'replace'}
+              onChange={() => setLoadMode('replace')}
+              className="mt-0.5 text-emerald-600"
+            />
+            <div>
+              <strong className="text-slate-900 dark:text-white block font-bold">Sostituisci Tutto (Consigliato per cambio PC)</strong>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight block">
+                Carica esattamente la versione presente su Google Drive.
+              </span>
+            </div>
+          </label>
+
+          <label className={`p-2.5 rounded-lg border flex items-start gap-2 cursor-pointer transition-colors ${
+            loadMode === 'merge'
+              ? 'bg-emerald-50/70 dark:bg-emerald-950/40 border-emerald-500 ring-1 ring-emerald-500'
+              : 'bg-white dark:bg-slate-800/60 border-slate-200 dark:border-slate-700'
+          }`}>
+            <input
+              type="radio"
+              name="driveLoadMode"
+              checked={loadMode === 'merge'}
+              onChange={() => setLoadMode('merge')}
+              className="mt-0.5 text-emerald-600"
+            />
+            <div>
+              <strong className="text-slate-900 dark:text-white block font-bold">Unisci con le gare attuali</strong>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight block">
+                Mantiene eventuali gare non presenti nel file cloud.
+              </span>
+            </div>
+          </label>
+        </div>
+
+        <div className="flex items-center justify-end gap-2 pt-2">
+          <button
+            type="button"
+            onClick={() => setConfirmLoadOpen(false)}
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+          >
+            Annulla
+          </button>
+          <button
+            type="button"
+            onClick={executeLoadFromDrive}
+            className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-colors cursor-pointer"
+          >
+            Sì, Carica da Google Drive
+          </button>
+        </div>
+      </ModalDialog>
+    </>
   );
 };
